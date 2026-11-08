@@ -252,6 +252,7 @@ def login_user(email: str, password: str):
     for u in users:
         if u["email"] == email and u["password"] == password:
             user = u
+            break
         else:
             user = None
     
