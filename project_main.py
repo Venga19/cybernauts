@@ -2,11 +2,8 @@ import json
 import os
 
 from fastapi import FastAPI, HTTPException, status
-
 from pydantic import BaseModel, Field
-
 from typing import List, Optional
-
 from datetime import datetime, date
 
 app = FastAPI(
@@ -85,6 +82,13 @@ class UserUpdate(BaseModel):
     email: Optional[str] = None
 
 class UserResponse(BaseModel):
+    message: str 
+    user_id: int
+    name: str
+    email: str
+    role: str
+
+class UserDetails(BaseModel):
     user_id: int
     name: str
     email: str
@@ -216,6 +220,56 @@ def search_trains(source: str, destination: str, journey_date: date):
                 available_trains.append(train)
     return available_trains
 
+#SECTION-5: ENDPOINTS
 
+@app.post("/users/register", response_model=UserResponse, summary="Register a new user")
+def register_user(user: UserCreate):
+    for u in users:
+        if u["email"] == user.email:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+    
+    new_user_id = get_next_id(users, "user_id")
+    new_user = {
+        "message": "User registered successfully",
+        "user_id": new_user_id,
+        "name": user.name,
+        "email": user.email,
+        "password": user.password,  
+        "role": user.role
+    }
+    users.append(new_user)
+    save_data(USERS_FILE, users)
+    return new_user
 
+@app.post("/users/login", response_model=UserResponse, summary="Login a user")
+def login_user(email: str, password: str):
+    for u in users:
+        if u["email"] == email and u["password"] == password:
+            user = u
+        else:
+            user = None
+    
+    if user == None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
+    return {
+        "message": "Login successful",
+        "user_id": user["user_id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": user["role"]
+    }
+    
+@app.get("/users/{user_id}", response_model=UserDetails, summary="Get user details")
+def get_user_details(user_id: int):
+    user = find_user(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return {
+        "user_id": user["user_id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": user["role"]
+    }
+
+    
