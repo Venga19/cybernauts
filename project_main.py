@@ -14,6 +14,7 @@ app = FastAPI(
 
 #SECTION-1: SETTINGS
 
+MAX_BOOKINGS_PER_TRAIN = 100
 UNIQUE_TRAIN_NUMBER = True
 CHECK_SEAT_AVAILABILITY = True
 PREVENT_PAST_BOOKINGS = True
@@ -48,6 +49,10 @@ STARTER_TICKETS = [
     {"ticket_id": 5001, "booking_id": 1001, "seat_number": "A1-25", "passenger_name": "Rahul Sharma", "ticket_status": "Confirmed"}
 ]
 
+STARTER_WAITING_LIST = [
+    {"waiting_id": 2001, "user_id": 1, "train_id": 101, "journey_date": "2026-12-15", "waiting_status": "Waiting"}
+]
+
 def save_data(filename, data):
     with open(filename, "w") as f:
         json.dump(data, f, indent=4)
@@ -68,6 +73,7 @@ users = load_data(USERS_FILE, STARTER_USERS)
 trains = load_data(TRAINS_FILE, STARTER_TRAINS)
 bookings = load_data(BOOKINGS_FILE, STARTER_BOOKINGS)
 tickets = load_data(TICKETS_FILE, STARTER_TICKETS)
+waiting_list = load_data(STARTER_WAITING_LIST, STARTER_WAITING_LIST)
 
 #SECTION-3: MODELS
 
