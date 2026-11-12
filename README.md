@@ -18,6 +18,7 @@ A lightweight, robust RESTful API for managing railway operations, passenger reg
   - [User Authentication & Management](#user-authentication--management)
   - [Train Management & Inquiry](#train-management--inquiry)
   - [Booking & Waitlist Management](#booking--waitlist-management)
+  - [Ticketing & Ticket Verification](#ticketing--ticket-verification)
   - [Interactive API Documentation](#interactive-api-documentation)
 - [Core Business Logic & Helper Functions](#core-business-logic--helper-functions)
 - [Getting Started](#getting-started)
@@ -196,6 +197,7 @@ The system enforces input boundaries using `Field()`:
 | Method | Endpoint | Description | Parameters / Payload | Access |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/trains/{train_id}/seats` | Check total and available seats | Path: `train_id`, Query: `journey_date` (Optional) | Public |
+| `PUT` | `/trains/{train_id}` | Update train attributes (name, route, seats) | Path: `train_id`, Query: `user_id`, Body: `TrainUpdate` | **Admin Only** |
 | `DELETE` | `/trains/{train_id}` | Remove a train from service | Path: `train_id`, Query: `user_id` | **Admin Only** |
 
 #### Sample: Check Seat Availability (`GET /trains/101/seats?journey_date=2026-12-15`)
@@ -239,6 +241,41 @@ The system enforces input boundaries using `Field()`:
   "train_id": 101,
   "journey_date": "2026-12-15",
   "booking_status": "Confirmed"
+}
+```
+
+---
+
+### Ticketing & Ticket Verification
+
+| Method | Endpoint | Description | Parameters / Payload | Access |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/tickets/{ticket_id}` | View full passenger ticket details | Path: `ticket_id` | Public |
+| `POST` | `/tickets/{ticket_id}/verify` | Validate ticket status during boarding | Path: `ticket_id`, Query: `user_id` | **TTE Only** |
+
+#### Sample: View Ticket Details (`GET /tickets/5001`)
+**Response (`200 OK`):**
+```json
+{
+  "ticket_id": 5001,
+  "booking_id": 1001,
+  "seat_number": "A1-25",
+  "passenger_name": "Rahul Sharma",
+  "ticket_status": "Confirmed"
+}
+```
+
+#### Sample: Verify Ticket (`POST /tickets/5001/verify?user_id=3`)
+**Response (`200 OK`):**
+```json
+{
+  "message": "Ticket verified successfully",
+  "ticket_id": 5001,
+  "booking_id": 1001,
+  "passenger_name": "Rahul Sharma",
+  "seat_number": "A1-25",
+  "ticket_status": "Confirmed",
+  "verified": true
 }
 ```
 

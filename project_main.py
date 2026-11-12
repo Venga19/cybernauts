@@ -355,6 +355,33 @@ def check_booking_status(user_id: int , train_id: int, journey_date: date):
             }
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
 
+#Endpoint 7
+@app.put("/trains/{train_id}", summary="Update train details (Admin Only)")
+def update_train(train_id: int, train_update: TrainUpdate, user_id: int):
+    check_role(user_id, "Admin")
+    train = find_train(train_id)
+    
+    if train_update.train_name is not None:
+        train["train_name"] = train_update.train_name
+    if train_update.source is not None:
+        train["source"] = train_update.source
+    if train_update.destination is not None:
+        train["destination"] = train_update.destination
+    if train_update.total_seats is not None:
+        train["total_seats"] = train_update.total_seats
+        
+    save_data(TRAINS_FILE, trains)
+    return {
+        "message": "Train updated successfully",
+        "train_id": train["train_id"],
+        "train_name": train["train_name"],
+        "train_number": train["train_number"],
+        "source": train["source"],
+        "destination": train["destination"],
+        "total_seats": train["total_seats"],
+        "train": train
+    }
+
 #Endpoint 8
 @app.delete("/trains/{train_id}",summary="Remove a Train (Admin Only)")
 def delete_train(train_id: int, user_id: int):
@@ -363,6 +390,31 @@ def delete_train(train_id: int, user_id: int):
     trains.remove(train)
     save_data(TRAINS_FILE,trains)
     return{"message": "Train removed","train_id":train["train_id"]}
+
+#Endpoint 14
+@app.get("/tickets/{ticket_id}", response_model=TicketResponse, summary="View ticket details")
+def get_ticket_details(ticket_id: int):
+    ticket = find_ticket(ticket_id)
+    return ticket
+
+#Endpoint 15
+@app.post("/tickets/{ticket_id}/verify", summary="Verify ticket (TTE Only)")
+def verify_ticket(ticket_id: int, user_id: int):
+    check_role(user_id, "TTE")
+    ticket = find_ticket(ticket_id)
+    if VERIFY_CONFIRMED_TICKETS_ONLY:
+        validate_ticket(ticket_id)
+    return {
+        "message": "Ticket verified successfully",
+        "ticket_id": ticket["ticket_id"],
+        "booking_id": ticket["booking_id"],
+        "passenger_name": ticket["passenger_name"],
+        "seat_number": ticket["seat_number"],
+        "ticket_status": ticket["ticket_status"],
+        "status": "Verified",
+        "verified": True,
+        "ticket": ticket
+    }
 
 #Endpoint 17
 @app.get("/bookings/{booking_id}/status",summary="Check booking status(Confirmed/Waiting/Cancelled)", response_model=dict[str,str])
