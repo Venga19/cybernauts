@@ -77,73 +77,73 @@ waiting_list = load_data(WAITING_LIST_FILE, STARTER_WAITING_LIST)
 #SECTION-3: MODELS
 
 class UserCreate(BaseModel):
-    name: str
-    email: str
-    password: str
-    role: str
+    name: str = Field(..., min_length=1, max_length=100, description="Full name of the user")
+    email: str = Field(..., min_length=5, max_length=100, description="User email address")
+    password: str = Field(..., min_length=6, max_length=128, description="User password")
+    role: str = Field(..., min_length=3, max_length=20, description="Role of the user (Passenger, Admin, or TTE)")
 
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
-    email: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100, description="Updated full name of the user")
+    email: Optional[str] = Field(default=None, min_length=5, max_length=100, description="Updated email address")
 
 class UserResponse(BaseModel):
-    message: str 
-    user_id: int
-    name: str
-    email: str
-    role: str
+    message: str = Field(..., min_length=1, max_length=200, description="Response status message")
+    user_id: int = Field(..., ge=1, description="Unique user identifier")
+    name: str = Field(..., min_length=1, max_length=100, description="Full name of the user")
+    email: str = Field(..., min_length=5, max_length=100, description="User email address")
+    role: str = Field(..., min_length=3, max_length=20, description="Role of the user")
 
 class UserDetails(BaseModel):
-    user_id: int
-    name: str
-    email: str
-    role: str
+    user_id: int = Field(..., ge=1, description="Unique user identifier")
+    name: str = Field(..., min_length=1, max_length=100, description="Full name of the user")
+    email: str = Field(..., min_length=5, max_length=100, description="User email address")
+    role: str = Field(..., min_length=3, max_length=20, description="Role of the user")
 
 class TrainCreate(BaseModel):
-    train_name: str
-    train_number: str
-    source: str
-    destination: str
-    total_seats: int
+    train_name: str = Field(..., min_length=1, max_length=100, description="Name of the train")
+    train_number: str = Field(..., min_length=1, max_length=20, description="Unique train number")
+    source: str = Field(..., min_length=1, max_length=100, description="Source station")
+    destination: str = Field(..., min_length=1, max_length=100, description="Destination station")
+    total_seats: int = Field(..., ge=1, le=5000, description="Total seat capacity")
 
 class TrainUpdate(BaseModel):
-    train_name: Optional[str] = None
-    source: Optional[str] = None
-    destination: Optional[str] = None
-    total_seats: Optional[int] = None
+    train_name: Optional[str] = Field(default=None, min_length=1, max_length=100, description="Updated train name")
+    source: Optional[str] = Field(default=None, min_length=1, max_length=100, description="Updated source station")
+    destination: Optional[str] = Field(default=None, min_length=1, max_length=100, description="Updated destination station")
+    total_seats: Optional[int] = Field(default=None, ge=1, le=5000, description="Updated total seat capacity")
 
 class TrainResponse(BaseModel):
-    train_id: int
-    train_name: str
-    train_number: str
-    source: str
-    destination: str
-    total_seats: int
-    available_seats: int
+    train_id: int = Field(..., ge=1, description="Unique train identifier")
+    train_name: str = Field(..., min_length=1, max_length=100, description="Name of the train")
+    train_number: str = Field(..., min_length=1, max_length=20, description="Train number")
+    source: str = Field(..., min_length=1, max_length=100, description="Source station")
+    destination: str = Field(..., min_length=1, max_length=100, description="Destination station")
+    total_seats: int = Field(..., ge=1, le=5000, description="Total seat capacity")
+    available_seats: int = Field(..., ge=0, le=5000, description="Available seats count")
 
 class BookingCreate(BaseModel):
-    user_id: int
-    train_id: int
-    journey_date: date
+    user_id: int = Field(..., ge=1, description="User ID booking the ticket")
+    train_id: int = Field(..., ge=1, description="Train ID to book")
+    journey_date: date = Field(..., description="Date of journey (YYYY-MM-DD)")
 
 class BookingResponse(BaseModel):
-    message: str
-    booking_id: int
-    user_id: int
-    train_id: int
-    journey_date: date
-    booking_status: str
+    message: str = Field(..., min_length=1, max_length=200, description="Response status message")
+    booking_id: int = Field(..., ge=1, description="Unique booking identifier")
+    user_id: int = Field(..., ge=1, description="User ID")
+    train_id: int = Field(..., ge=1, description="Train ID")
+    journey_date: date = Field(..., description="Date of journey (YYYY-MM-DD)")
+    booking_status: str = Field(..., min_length=1, max_length=50, description="Status of the booking")
 
 class TicketCreate(BaseModel):
-    booking_id: int
-    passenger_name: str
+    booking_id: int = Field(..., ge=1, description="Associated booking ID")
+    passenger_name: str = Field(..., min_length=1, max_length=100, description="Passenger full name")
 
 class TicketResponse(BaseModel):
-    ticket_id: int
-    booking_id: int
-    seat_number: str
-    passenger_name: str
-    ticket_status: str
+    ticket_id: int = Field(..., ge=1, description="Unique ticket identifier")
+    booking_id: int = Field(..., ge=1, description="Associated booking ID")
+    seat_number: str = Field(..., min_length=1, max_length=20, description="Assigned seat number")
+    passenger_name: str = Field(..., min_length=1, max_length=100, description="Passenger full name")
+    ticket_status: str = Field(..., min_length=1, max_length=50, description="Ticket confirmation status")
 
 #SECTION-4: HELPER FUNCTIONS
 
