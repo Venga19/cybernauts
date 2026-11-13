@@ -297,7 +297,7 @@ app.post("/trains",summary = "Add a new train (Admin)")
 def post_train(body:TrainCreate):
     for train in trains:
         if(train["train_name"] == body.train_name and train["traind_number"] == body.train_number):
-            raise HTTPException(status_code = 409, details = "Train Already Exists")
+            raise HTTPException(status_code = 409, detail = "Train Already Exists")
     new_train_id = max([train["train_id"] for train in trains], default = 0) + 1
     new_train = {"train_id": new_train_id, "train_name": body.train_name, "train_number": body.train_number,"source": body.source, "destination" : body.destination, "total_seats":body.total_seats}
     trains.append(new_train)
