@@ -292,6 +292,28 @@ def get_user_details(user_id: int):
         "role": user["role"]
     }
 
+#Endpoint 4
+app.get("/trains",summary = "View All available trains")
+def view_trains():
+    return trains
+
+#Endpoint 5
+app.get("/trains/{train_id}",response_model = TrainResponse,summary = "Search a Specific Train by Train ID")
+def details_of_train(train_id : int):
+    return trains[find_train(train_id)]
+
+#Endpoint 6
+app.post("/trains",summary = "Add a new train (Admin)")
+def post_train(body:TrainCreate):
+    for train in trains:
+        if(train["train_name"] == body.train_name and train["traind_number"] == body.train_number):
+            raise HTTPException(status_code = 409, detail = "Train Already Exists")
+    new_train_id = max([train["train_id"] for train in trains], default = 0) + 1
+    new_train = {"train_id": new_train_id, "train_name": body.train_name, "train_number": body.train_number,"source": body.source, "destination" : body.destination, "total_seats":body.total_seats}
+    trains.append(new_train)
+    save_data()
+    return new_train
+
 @app.post("/bookings", response_model=BookingResponse, summary="Book a ticket")
 def book_ticket(booking: BookingCreate):
     if PREVENT_PAST_BOOKINGS:
