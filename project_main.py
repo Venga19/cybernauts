@@ -2,7 +2,7 @@ import json
 import os
 
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, Field
+from   import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime, date
 
@@ -283,26 +283,67 @@ def get_user_details(user_id: int):
     }
 
 #Endpoint 4
-app.get("/trains",summary = "View All available trains")
-def view_trains():
-    return trains
+@app.get("/trains", response_model=List[TrainResponse], summary="View all trains")
+def view_trains(journey_date: date | None = None):
+    if journey_date is None:
+        journey_date = date.today()
+
+    result = []
+    for train in trains:
+        seats = seat_available(train["train_id"], journey_date)
+        train_data = {
+            "train_id": train["train_id"],
+            "train_name": train["train_name"],
+            "train_number": train["train_number"],
+            "source": train["source"],
+            "destination": train["destination"],
+            "total_seats": train["total_seats"],
+            "available_seats": seats[0]["available seats"]
+        }
+        result.append(train_data)
+    return result
 
 #Endpoint 5
-app.get("/trains/{train_id}",response_model = TrainResponse,summary = "Search a Specific Train by Train ID")
-def details_of_train(train_id : int):
-    return trains[find_train(train_id)]
+@app.get("/trains/{train_id}", response_model=TrainResponse, summary="Search a specific train by train ID")
+def details_of_train(train_id: int, journey_date: date | None = None):
+    if journey_date is None:
+        journey_date = date.today()
+
+    req_train = find_train(train_id)
+    seats = seat_available(train_id, journey_date)
+
+    return {
+        "train_id": req_train["train_id"],
+        "train_name": req_train["train_name"],
+        "train_number": req_train["train_number"],
+        "source": req_train["source"],
+        "destination": req_train["destination"],
+        "total_seats": req_train["total_seats"],
+        "available_seats": seats[0]["available seats"]
+    }
 
 #Endpoint 6
-app.post("/trains",summary = "Add a new train (Admin)")
-def post_train(body:TrainCreate):
-    for train in trains:
-        if(train["train_name"] == body.train_name and train["traind_number"] == body.train_number):
-            raise HTTPException(status_code = 409, detail = "Train Already Exists")
-    new_train_id = max([train["train_id"] for train in trains], default = 0) + 1
-    new_train = {"train_id": new_train_id, "train_name": body.train_name, "train_number": body.train_number,"source": body.source, "destination" : body.destination, "total_seats":body.total_seats}
+@app.post("/trains",response_model = TrainResponse,summary = "Add a new train (Admin)")
+def post_train(body:TrainCreate,user_id:int):
+    check_role(user_id,"Admin")
+    if UNIQUE_TRAIN_NUMBER:
+        for train in trains:
+            if train["train_number"] == body.train_number:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Train number already exists")
+    new_train = {
+        "train_id": get_next_id(trains, "train_id"),
+        "train_name": body.train_name,
+        "train_number": body.train_number,
+        "source": body.source,
+        "destination": body.destination,
+        "total_seats": body.total_seats
+    }
+
     trains.append(new_train)
-    save_data()
+    save_data(TRAINS_FILE, trains)
+    new_train["available_seats"] = new_train["total_seats"]
     return new_train
+    
 
 @app.post("/bookings", response_model=BookingResponse, summary="Book a ticket")
 def book_ticket(booking: BookingCreate):
