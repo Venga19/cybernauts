@@ -365,6 +365,108 @@ def check_booking_status(user_id: int , train_id: int, journey_date: date):
                 "booking_status": b["booking_status"]
             }
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-    
+
+
+# Endpoint 9: Search trains by source and destination
+@app.get("/trains/search", response_model=List[TrainResponse], summary="Search trains by source and destination")
+def search_trains_endpoint(source: str, destination: str, journey_date: date):
+    if PREVENT_PAST_BOOKINGS:
+        check_departure_date(journey_date)
+
+    matching_trains = search_trains(source, destination, journey_date)
+    if not matching_trains:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No available trains found for the given route and date"
+        )
+
+    results = []
+    for train in matching_trains:
+        booked_seats = sum(
+            1 for b in bookings
+            if b["train_id"] == train["train_id"]
+            and b["journey_date"] == str(journey_date)
+            and b["booking_status"] == "Confirmed"
+        )
+        results.append({
+            "train_id": train["train_id"],
+            "train_name": train["train_name"],
+            "train_number": train["train_number"],
+            "source": train["source"],
+            "destination": train["destination"],
+            "total_seats": train["total_seats"],
+            "available_seats": train["total_seats"] - booked_seats
+        })
+    return results
+
+
+# Endpoint 12: View all bookings of a user
+@app.get("/users/{user_id}/bookings", response_model=List[BookingResponse], summary="View all bookings of a user")
+def get_user_bookings(user_id: int):
+    user = find_user(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user_bookings = [
+        {
+            "message": "Booking retrieved successfully",
+            "booking_id": b["booking_id"],
+            "user_id": b["user_id"],
+            "train_id": b["train_id"],
+            "journey_date": b["journey_date"],
+            "booking_status": b["booking_status"]
+        }
+        for b in bookings if b["user_id"] == user_id
+    ]
+    return user_bookings
+
+
+# Endpoint 13: Cancel a booking
+# (Note: Your team already wrote a version of this, but this fixes waiting-list promotion and ticket status updates)
+@app.delete("/bookings/{booking_id}", response_model=BookingResponse, summary="Cancel a booking")
+def cancel_booking(booking_id: int, user_id: int):
+    booking = find_booking(booking_id)
+    if not booking:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+
+    if CHECK_BOOKING_OWNERSHIP:
+        check_booking_ownership(user_id, booking_id)
+
+    if booking["booking_status"] == "Cancelled":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Booking is already cancelled")
+
+    # Mark booking as cancelled and update any associated ticket
+    booking["booking_status"] = "Cancelled"
+    for t in tickets:
+        if t["booking_id"] == booking_id:
+            t["ticket_status"] = "Cancelled"
+
+    # Promote the first person on the waiting list for the same train and date
+    for w in waiting_list:
+        if w["train_id"] == booking["train_id"] and w["journey_date"] == booking["journey_date"] and w["waiting_status"] == "Waiting":
+            new_booking_id = get_next_id(bookings, "booking_id")
+            bookings.append({
+                "booking_id": new_booking_id,
+                "user_id": w["user_id"],
+                "train_id": w["train_id"],
+                "journey_date": w["journey_date"],
+                "booking_status": "Confirmed"
+            })
+            waiting_list.remove(w)
+            break
+
+    save_data(BOOKINGS_FILE, bookings)
+    save_data(TICKETS_FILE, tickets)
+    save_data(WAITING_LIST_FILE, waiting_list)
+
+    return {
+        "message": "Booking cancelled successfully",
+        "booking_id": booking["booking_id"],
+        "user_id": booking["user_id"],
+        "train_id": booking["train_id"],
+        "journey_date": booking["journey_date"],
+        "booking_status": "Cancelled"
+    }
+
 
     
