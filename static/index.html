@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Railway Reservation System</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #dbeafe;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --success-light: #dcfce7;
+      --warning: #f59e0b;
+      --warning-light: #fef3c7;
+      --danger: #dc2626;
+      --danger-light: #fee2e2;
+      --radius: 10px;
+      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text-main); line-height: 1.5; padding-bottom: 60px; }
+
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: white;
+      padding: 1.25rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand { display: flex; align-items: center; gap: 0.75rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.5px; }
+    .brand-icon { font-size: 1.8rem; }
+    
+    .active-user-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 0.4rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.9rem;
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .role-tag {
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .role-Passenger { background: #10b981; color: white; }
+    .role-Admin { background: #8b5cf6; color: white; }
+    .role-TTE { background: #3b82f6; color: white; }
+
+    .container { max-width: 1200px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    /* Nav Tabs */
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      background: #e2e8f0;
+      padding: 0.35rem;
+      border-radius: var(--radius);
+      margin-bottom: 2rem;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.95rem;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: white;
+      color: var(--primary);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+    }
+    .tab-btn:hover:not(.active) { color: var(--text-main); }
+
+    /* Tab Content */
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Grid Layouts */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* Card styling */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-main);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    /* Forms */
+    .form-group { margin-bottom: 1.1rem; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem; }
+    .form-control {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: white;
+      color: var(--text-main);
+      transition: border 0.15s ease, box-shadow 0.15s ease;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.65rem 1.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover { background: #15803d; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-secondary { background: #64748b; color: white; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-block { width: 100%; }
+
+    /* Tables */
+    .table-container { overflow-x: auto; margin-top: 1rem; border-radius: 6px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th { background: #f8fafc; font-weight: 600; color: var(--text-muted); padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover { background: #f8fafc; }
+
+    /* Alert / Result Boxes */
+    .alert {
+      padding: 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .alert-success { background: var(--success-light); color: #14532d; border: 1px solid #bbf7d0; }
+    .alert-danger { background: var(--danger-light); color: #7f1d1d; border: 1px solid #fecaca; }
+    .alert-info { background: var(--primary-light); color: #1e3a8a; border: 1px solid #bfdbfe; }
+    .alert-warning { background: var(--warning-light); color: #78350f; border: 1px solid #fde68a; }
+
+    /* Live API Log Console */
+    .console-card {
+      margin-top: 2.5rem;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+    }
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 0.5rem;
+    }
+    .console-title { font-size: 0.95rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 0.5rem; }
+    .console-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      background: #020617;
+      padding: 1rem;
+      border-radius: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      border: 1px solid #1e293b;
+      color: #a5f3fc;
+    }
+
+    .pill { display: inline-block; padding: 0.2rem 0.5rem; font-size: 0.75rem; font-weight: 700; border-radius: 4px; }
+    .pill-confirmed { background: var(--success-light); color: #15803d; }
+    .pill-waiting { background: var(--warning-light); color: #b45309; }
+    .pill-cancelled { background: var(--danger-light); color: #b91c1c; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header Navigation -->
+  <header>
+    <div class="brand">
+      <span class="brand-icon">🚆</span>
+      <span>Railway Reservation System</span>
+    </div>
+
+    <!-- Active User Selector / Switcher -->
+    <div style="display: flex; align-items: center; gap: 1rem;">
+      <div class="active-user-badge">
+        <span>Active User:</span>
+        <strong id="activeUserName">Rahul Sharma</strong>
+        <span id="activeUserRoleTag" class="role-tag role-Passenger">Passenger</span>
+        <span style="opacity: 0.7; font-size: 0.8rem;">(ID: <span id="activeUserId">1</span>)</span>
+      </div>
+
+      <select id="personaSelect" class="form-control" style="width: auto; padding: 0.4rem 0.6rem; font-size: 0.85rem;" onchange="switchPersona(this.value)">
+        <option value="1">Switch: Rahul (Passenger)</option>
+        <option value="2">Switch: Admin User (Admin)</option>
+        <option value="3">Switch: Amit Verma (TTE)</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Tab Bar -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('trainsTab')">🚆 Trains & Availability</button>
+      <button class="tab-btn" onclick="showTab('bookingTab')">🎫 Book Ticket</button>
+      <button class="tab-btn" onclick="showTab('statusTab')">🔍 Check Status & Cancel</button>
+      <button class="tab-btn" onclick="showTab('tteTab')">🛡️ TTE Ticket Verification</button>
+      <button class="tab-btn" onclick="showTab('adminTab')">⚙️ Admin Portal</button>
+      <button class="tab-btn" onclick="showTab('authTab')">👤 User Accounts</button>
+    </div>
+
+    <!-- TAB 1: Trains & Seat Availability -->
+    <div id="trainsTab" class="tab-pane active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>🔍</span> Check Seat Availability</div>
+          <form onsubmit="handleCheckSeats(event)">
+            <div class="form-group">
+              <label for="seatTrainId">Train ID</label>
+              <input type="number" id="seatTrainId" class="form-control" value="101" required>
+            </div>
+            <div class="form-group">
+              <label for="seatDate">Journey Date (Optional)</label>
+              <input type="date" id="seatDate" class="form-control" value="2026-12-15">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Query Seat Availability</button>
+          </form>
+          <div id="seatResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>📋</span> Predefined Trains Catalog</div>
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+            Click <strong>"Book This"</strong> on any train to jump directly to reservation.
+          </p>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Train Name</th>
+                  <th>Number</th>
+                  <th>Route</th>
+                  <th>Seats</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="trainsTableBody">
+                <tr>
+                  <td><strong>101</strong></td>
+                  <td>Shatabdi Express</td>
+                  <td>12001</td>
+                  <td>Bangalore &rarr; Chennai</td>
+                  <td>100</td>
+                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(101)">Book</button></td>
+                </tr>
+                <tr>
+                  <td><strong>102</strong></td>
+                  <td>Rajdhani Express</td>
+                  <td>12002</td>
+                  <td>Delhi &rarr; Mumbai</td>
+                  <td>150</td>
+                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(102)">Book</button></td>
+                </tr>
+                <tr>
+                  <td><strong>103</strong></td>
+                  <td>Duronto Express</td>
+                  <td>12213</td>
+                  <td>Bangalore &rarr; Hyderabad</td>
+                  <td>120</td>
+                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(103)">Book</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Book Ticket -->
+    <div id="bookingTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>🎫</span> Reserve Train Ticket (POST /bookings)</div>
+          <form onsubmit="handleBookTicket(event)">
+            <div class="form-group">
+              <label for="bookUserId">User ID (Booking Owner)</label>
+              <input type="number" id="bookUserId" class="form-control" value="1" required>
+            </div>
+            <div class="form-group">
+              <label for="bookTrainId">Train ID</label>
+              <input type="number" id="bookTrainId" class="form-control" value="101" required>
+            </div>
+            <div class="form-group">
+              <label for="bookJourneyDate">Journey Date</label>
+              <input type="date" id="bookJourneyDate" class="form-control" value="2026-12-15" required>
+            </div>
+            <button type="submit" class="btn btn-success btn-block">Confirm Booking</button>
+          </form>
+          <div id="bookingResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>ℹ️</span> Reservation Policy Rules</div>
+          <ul style="padding-left: 1.25rem; font-size: 0.9rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.6rem;">
+            <li><strong>Input Validation:</strong> All fields are validated using Pydantic restrictions (`ge=1` on IDs, strictly formatted dates).</li>
+            <li><strong>Past-Date Prevention:</strong> Bookings earlier than today's date are rejected automatically with `400 Bad Request`.</li>
+            <li><strong>Automated Waitlist Queue:</strong> If train capacity is full, the request is automatically enqueued into <code>waiting_list.json</code>.</li>
+            <li><strong>Ownership Isolation:</strong> Only the booking owner can query or cancel their booking.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Check Status & Cancel -->
+    <div id="statusTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>🔍</span> Check Booking Status by Booking ID</div>
+          <form onsubmit="handleCheckStatusById(event)">
+            <div class="form-group">
+              <label for="statusBookingId">Booking ID / Waiting ID</label>
+              <input type="number" id="statusBookingId" class="form-control" value="1001" required>
+            </div>
+            <div class="form-group">
+              <label for="statusUserId">User ID (Owner)</label>
+              <input type="number" id="statusUserId" class="form-control" value="1" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Lookup Booking Status</button>
+          </form>
+          <div id="statusIdResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>❌</span> Cancel Booking (DELETE /bookings/{id})</div>
+          <form onsubmit="handleCancelBooking(event)">
+            <div class="form-group">
+              <label for="cancelBookingId">Booking ID</label>
+              <input type="number" id="cancelBookingId" class="form-control" value="1001" required>
+            </div>
+            <div class="form-group">
+              <label for="cancelUserId">User ID (Owner)</label>
+              <input type="number" id="cancelUserId" class="form-control" value="1" required>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+              Cancelling a booking automatically promotes the next passenger waiting in the queue!
+            </p>
+            <button type="submit" class="btn btn-danger btn-block">Cancel Reservation</button>
+          </form>
+          <div id="cancelResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: TTE Ticket Verification -->
+    <div id="tteTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>🛡️</span> Onboard Ticket Verification (TTE Only)</div>
+          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Endpoint <code>POST /tickets/{ticket_id}/verify</code> requires a user with <strong>TTE role</strong> (e.g. User ID 3: Amit Verma).
+          </p>
+          <form onsubmit="handleVerifyTicket(event)">
+            <div class="form-group">
+              <label for="verifyTicketId">Ticket ID</label>
+              <input type="number" id="verifyTicketId" class="form-control" value="5001" required>
+            </div>
+            <div class="form-group">
+              <label for="verifyTteUserId">TTE User ID</label>
+              <input type="number" id="verifyTteUserId" class="form-control" value="3" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Verify Ticket</button>
+          </form>
+          <div id="verifyResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🎫</span> View Ticket Details (GET /tickets/{id})</div>
+          <form onsubmit="handleGetTicket(event)">
+            <div class="form-group">
+              <label for="viewTicketId">Ticket ID</label>
+              <input type="number" id="viewTicketId" class="form-control" value="5001" required>
+            </div>
+            <button type="submit" class="btn btn-outline btn-block">Fetch Ticket Details</button>
+          </form>
+          <div id="ticketDetailsResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: Admin Train Management -->
+    <div id="adminTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>✏️</span> Update Train Details (PUT /trains/{id})</div>
+          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Admin privileges required. Uses <code>TrainUpdate</code> Pydantic schema with range validation.
+          </p>
+          <form onsubmit="handleUpdateTrain(event)">
+            <div class="form-group">
+              <label for="upTrainId">Train ID to Update</label>
+              <input type="number" id="upTrainId" class="form-control" value="101" required>
+            </div>
+            <div class="form-group">
+              <label for="upAdminUserId">Admin User ID</label>
+              <input type="number" id="upAdminUserId" class="form-control" value="2" required>
+            </div>
+            <div class="form-group">
+              <label for="upTrainName">Train Name (Optional)</label>
+              <input type="text" id="upTrainName" class="form-control" placeholder="e.g. Super Shatabdi Express">
+            </div>
+            <div class="form-group">
+              <label for="upSource">Source Station (Optional)</label>
+              <input type="text" id="upSource" class="form-control" placeholder="e.g. Bangalore City">
+            </div>
+            <div class="form-group">
+              <label for="upDestination">Destination Station (Optional)</label>
+              <input type="text" id="upDestination" class="form-control" placeholder="e.g. Chennai Central">
+            </div>
+            <div class="form-group">
+              <label for="upSeats">Total Seats (Optional, 1 - 5000)</label>
+              <input type="number" id="upSeats" class="form-control" placeholder="e.g. 120">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save Train Updates</button>
+          </form>
+          <div id="updateTrainResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🗑️</span> Remove Train (DELETE /trains/{id})</div>
+          <form onsubmit="handleDeleteTrain(event)">
+            <div class="form-group">
+              <label for="delTrainId">Train ID</label>
+              <input type="number" id="delTrainId" class="form-control" value="103" required>
+            </div>
+            <div class="form-group">
+              <label for="delAdminUserId">Admin User ID</label>
+              <input type="number" id="delAdminUserId" class="form-control" value="2" required>
+            </div>
+            <button type="submit" class="btn btn-danger btn-block">Delete Train</button>
+          </form>
+          <div id="deleteTrainResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 6: User Accounts -->
+    <div id="authTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>📝</span> Register New User</div>
+          <form onsubmit="handleRegisterUser(event)">
+            <div class="form-group">
+              <label for="regName">Full Name</label>
+              <input type="text" id="regName" class="form-control" placeholder="John Doe" required>
+            </div>
+            <div class="form-group">
+              <label for="regEmail">Email Address</label>
+              <input type="email" id="regEmail" class="form-control" placeholder="john@example.com" required>
+            </div>
+            <div class="form-group">
+              <label for="regPassword">Password (min 6 chars)</label>
+              <input type="password" id="regPassword" class="form-control" placeholder="••••••••" required>
+            </div>
+            <div class="form-group">
+              <label for="regRole">Role</label>
+              <select id="regRole" class="form-control" required>
+                <option value="Passenger">Passenger</option>
+                <option value="Admin">Admin</option>
+                <option value="TTE">TTE (Ticket Examiner)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-success btn-block">Register Account</button>
+          </form>
+          <div id="regResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>🔐</span> User Login & Profile Lookup</div>
+          <form onsubmit="handleLoginUser(event)">
+            <div class="form-group">
+              <label for="loginEmail">Email Address</label>
+              <input type="email" id="loginEmail" class="form-control" value="rahul@example.com" required>
+            </div>
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <input type="password" id="loginPassword" class="form-control" value="hashed_password_1" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Login</button>
+          </form>
+          <div id="loginResult"></div>
+
+          <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border);">
+
+          <form onsubmit="handleGetUser(event)">
+            <div class="form-group">
+              <label for="lookupUserId">Lookup User by ID</label>
+              <input type="number" id="lookupUserId" class="form-control" value="1" required>
+            </div>
+            <button type="submit" class="btn btn-outline btn-block">Fetch Profile</button>
+          </form>
+          <div id="lookupResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live API Response Console -->
+    <div class="console-card">
+      <div class="console-header">
+        <div class="console-title">
+          <span>⚡</span> Live FastAPI Request & Response Log
+        </div>
+        <button class="btn btn-outline" style="padding: 0.2rem 0.6rem; font-size: 0.75rem; color: #94a3b8; border-color: #334155;" onclick="clearConsole()">Clear Log</button>
+      </div>
+      <div id="apiConsole" class="console-box">// FastAPI API activity will be displayed here in real time...</div>
+    </div>
+
+  </div>
+
+  <script>
+    // State
+    const personas = {
+      "1": { id: 1, name: "Rahul Sharma", role: "Passenger" },
+      "2": { id: 2, name: "Admin User", role: "Admin" },
+      "3": { id: 3, name: "Amit Verma", role: "TTE" }
+    };
+    let currentUser = personas["1"];
+
+    function switchPersona(id) {
+      if (personas[id]) {
+        currentUser = personas[id];
+        document.getElementById("activeUserId").textContent = currentUser.id;
+        document.getElementById("activeUserName").textContent = currentUser.name;
+        
+        const tag = document.getElementById("activeUserRoleTag");
+        tag.textContent = currentUser.role;
+        tag.className = "role-tag role-" + currentUser.role;
+
+        // Auto-update inputs across forms
+        if (document.getElementById("bookUserId")) document.getElementById("bookUserId").value = currentUser.id;
+        if (document.getElementById("statusUserId")) document.getElementById("statusUserId").value = currentUser.id;
+        if (document.getElementById("cancelUserId")) document.getElementById("cancelUserId").value = currentUser.id;
+        if (currentUser.role === 'Admin') {
+          if (document.getElementById("upAdminUserId")) document.getElementById("upAdminUserId").value = currentUser.id;
+          if (document.getElementById("delAdminUserId")) document.getElementById("delAdminUserId").value = currentUser.id;
+        }
+        if (currentUser.role === 'TTE') {
+          if (document.getElementById("verifyTteUserId")) document.getElementById("verifyTteUserId").value = currentUser.id;
+        }
+
+        logToConsole(`Switched active user to: ${currentUser.name} (${currentUser.role}, ID: ${currentUser.id})`);
+      }
+    }
+
+    function showTab(tabId) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      
+      const target = document.getElementById(tabId);
+      if (target) target.classList.add("active");
+      
+      const buttons = document.querySelectorAll(".tab-btn");
+      buttons.forEach(btn => {
+        if (btn.getAttribute("onclick").includes(tabId)) {
+          btn.classList.add("active");
+        }
+      });
+    }
+
+    function prefillBooking(trainId) {
+      document.getElementById("bookTrainId").value = trainId;
+      showTab("bookingTab");
+    }
+
+    function logToConsole(message, status = null, data = null) {
+      const box = document.getElementById("apiConsole");
+      const timestamp = new Date().toLocaleTimeString();
+      let entry = `[${timestamp}] ${message}\n`;
+      if (status !== null) entry += `Status: ${status}\n`;
+      if (data !== null) entry += `Payload: ${JSON.stringify(data, null, 2)}\n`;
+      entry += `--------------------------------------------------\n`;
+      box.textContent = entry + box.textContent;
+    }
+
+    function clearConsole() {
+      document.getElementById("apiConsole").textContent = "// Console log cleared.";
+    }
+
+    // API Callers
+
+    async function handleCheckSeats(e) {
+      e.preventDefault();
+      const trainId = document.getElementById("seatTrainId").value;
+      const date = document.getElementById("seatDate").value;
+      const url = date ? `/trains/${trainId}/seats?journey_date=${date}` : `/trains/${trainId}/seats`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("seatResult");
+        if (res.ok) {
+          let html = `<div class="alert alert-info"><strong>Train ${trainId} Availability:</strong>`;
+          data.forEach(item => {
+            html += `<div>Date: <strong>${item["journey date"]}</strong> | Total: <strong>${item["total seats"]}</strong> | Available: <strong>${item["available seats"]}</strong></div>`;
+          });
+          html += `</div>`;
+          resultDiv.innerHTML = html;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail || "Error querying seats"}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Network Error: ${err.message}`);
+      }
+    }
+
+    async function handleBookTicket(e) {
+      e.preventDefault();
+      const userId = parseInt(document.getElementById("bookUserId").value);
+      const trainId = parseInt(document.getElementById("bookTrainId").value);
+      const journeyDate = document.getElementById("bookJourneyDate").value;
+
+      try {
+        const res = await fetch("/bookings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userId, train_id: trainId, journey_date: journeyDate })
+        });
+        const data = await res.json();
+        logToConsole("POST /bookings", res.status, data);
+
+        const resultDiv = document.getElementById("bookingResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${data.message}!</strong><br>
+            Booking ID: <strong>${data.booking_id}</strong> | Status: <span class="pill pill-confirmed">${data.booking_status}</span>
+          </div>`;
+          document.getElementById("statusBookingId").value = data.booking_id;
+          document.getElementById("cancelBookingId").value = data.booking_id;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-warning"><strong>Notice:</strong> ${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleCheckStatusById(e) {
+      e.preventDefault();
+      const bId = document.getElementById("statusBookingId").value;
+      const uId = document.getElementById("statusUserId").value;
+      const url = `/bookings/${bId}/status?user_id=${uId}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("statusIdResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-info">
+            Booking ID: <strong>${bId}</strong><br>Current Status: <strong>${data.status}</strong>
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleCancelBooking(e) {
+      e.preventDefault();
+      const bId = document.getElementById("cancelBookingId").value;
+      const uId = document.getElementById("cancelUserId").value;
+      const url = `/bookings/${bId}?user_id=${uId}`;
+
+      try {
+        const res = await fetch(url, { method: "DELETE" });
+        const data = await res.json();
+        logToConsole(`DELETE ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("cancelResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${data.message}!</strong><br>
+            Booking ID ${data.booking_id} cancelled. If waitlisted passengers were queued, seat was reallocated.
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleVerifyTicket(e) {
+      e.preventDefault();
+      const tId = document.getElementById("verifyTicketId").value;
+      const uId = document.getElementById("verifyTteUserId").value;
+      const url = `/tickets/${tId}/verify?user_id=${uId}`;
+
+      try {
+        const res = await fetch(url, { method: "POST" });
+        const data = await res.json();
+        logToConsole(`POST ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("verifyResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${data.message}!</strong><br>
+            Ticket #${data.ticket_id} | Passenger: <strong>${data.passenger_name}</strong> | Seat: <strong>${data.seat_number}</strong> | Status: <strong>${data.ticket_status}</strong>
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleGetTicket(e) {
+      e.preventDefault();
+      const tId = document.getElementById("viewTicketId").value;
+      const url = `/tickets/${tId}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("ticketDetailsResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-info">
+            Ticket ID: <strong>${data.ticket_id}</strong><br>
+            Booking ID: <strong>${data.booking_id}</strong><br>
+            Passenger: <strong>${data.passenger_name}</strong><br>
+            Seat Number: <strong>${data.seat_number}</strong><br>
+            Status: <span class="pill pill-confirmed">${data.ticket_status}</span>
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleUpdateTrain(e) {
+      e.preventDefault();
+      const trainId = document.getElementById("upTrainId").value;
+      const adminId = document.getElementById("upAdminUserId").value;
+      
+      const payload = {};
+      const name = document.getElementById("upTrainName").value;
+      const src = document.getElementById("upSource").value;
+      const dst = document.getElementById("upDestination").value;
+      const seats = document.getElementById("upSeats").value;
+
+      if (name) payload.train_name = name;
+      if (src) payload.source = src;
+      if (dst) payload.destination = dst;
+      if (seats) payload.total_seats = parseInt(seats);
+
+      const url = `/trains/${trainId}?user_id=${adminId}`;
+
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        logToConsole(`PUT ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("updateTrainResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${data.message}!</strong><br>
+            Train: <strong>${data.train_name}</strong> (${data.train_number}) | Route: ${data.source} &rarr; ${data.destination} | Seats: ${data.total_seats}
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleDeleteTrain(e) {
+      e.preventDefault();
+      const trainId = document.getElementById("delTrainId").value;
+      const adminId = document.getElementById("delAdminUserId").value;
+      const url = `/trains/${trainId}?user_id=${adminId}`;
+
+      try {
+        const res = await fetch(url, { method: "DELETE" });
+        const data = await res.json();
+        logToConsole(`DELETE ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("deleteTrainResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success"><strong>${data.message}!</strong> Train ID: ${data.train_id}</div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleRegisterUser(e) {
+      e.preventDefault();
+      const name = document.getElementById("regName").value;
+      const email = document.getElementById("regEmail").value;
+      const password = document.getElementById("regPassword").value;
+      const role = document.getElementById("regRole").value;
+
+      try {
+        const res = await fetch("/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, password, role })
+        });
+        const data = await res.json();
+        logToConsole("POST /users/register", res.status, data);
+
+        const resultDiv = document.getElementById("regResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>Registered Successfully!</strong> User ID: <strong>${data.user_id}</strong> | Role: <strong>${data.role}</strong>
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail || JSON.stringify(data)}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleLoginUser(e) {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value;
+      const password = document.getElementById("loginPassword").value;
+      const url = `/users/login?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`;
+
+      try {
+        const res = await fetch(url, { method: "POST" });
+        const data = await res.json();
+        logToConsole(`POST /users/login`, res.status, data);
+
+        const resultDiv = document.getElementById("loginResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${data.message}!</strong> Logged in as ${data.name} (${data.role}, ID: ${data.user_id})
+          </div>`;
+          // Automatically switch persona
+          currentUser = { id: data.user_id, name: data.name, role: data.role };
+          document.getElementById("activeUserId").textContent = currentUser.id;
+          document.getElementById("activeUserName").textContent = currentUser.name;
+          const tag = document.getElementById("activeUserRoleTag");
+          tag.textContent = currentUser.role;
+          tag.className = "role-tag role-" + currentUser.role;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleGetUser(e) {
+      e.preventDefault();
+      const uId = document.getElementById("lookupUserId").value;
+      const url = `/users/${uId}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("lookupResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-info">
+            User ID: <strong>${data.user_id}</strong><br>
+            Name: <strong>${data.name}</strong><br>
+            Email: <strong>${data.email}</strong><br>
+            Role: <strong>${data.role}</strong>
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+  </script>
+</body>
+</html>

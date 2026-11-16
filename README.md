@@ -20,11 +20,13 @@ A lightweight, robust RESTful API for managing railway operations, passenger reg
   - [Booking & Waitlist Management](#booking--waitlist-management)
   - [Ticketing & Ticket Verification](#ticketing--ticket-verification)
   - [Interactive API Documentation](#interactive-api-documentation)
+- [Frontend Web Interface](#frontend-web-interface)
 - [Core Business Logic & Helper Functions](#core-business-logic--helper-functions)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Environment Setup & Installation](#environment-setup--installation)
-  - [Running the Application](#running-the-application)
+  - [Running the Application (Uvicorn)](#running-the-application-uvicorn)
+  - [Using the Frontend Application](#using-the-frontend-application)
 - [Project Structure](#project-structure)
 
 ---
@@ -289,6 +291,41 @@ FastAPI automatically serves interactive, live documentation directly from the a
 
 ---
 
+## Frontend Web Interface
+
+The project includes an interactive, zero-dependency **Single Page Application (SPA)** served directly by FastAPI at the root URL (`http://127.0.0.1:8000/`).
+
+### Key UI Features
+
+1. **Role & Persona Switcher (Top Header):**
+   - Instantly switch between test personas with one click:
+     - **Passenger:** Rahul Sharma (`user_id: 1`)
+     - **Admin:** Admin User (`user_id: 2`)
+     - **TTE:** Amit Verma (`user_id: 3`)
+   - Shows active user ID and color-coded role badge; automatically updates user ID inputs across all forms.
+2. **Trains & Seat Availability Tab:**
+   - Visual catalog of active train routes (ID, Name, Number, Route, Total Capacity).
+   - Real-time seat availability inquiry by train and journey date (`GET /trains/{id}/seats`).
+   - "Book" shortcuts that automatically pre-fill the reservation form.
+3. **Book Ticket Tab:**
+   - Reserve seats on any train (`POST /bookings`).
+   - Displays real-time confirmation status or notifies the passenger if train is full and they have been added to the waiting list.
+4. **Check Status & Cancel Tab:**
+   - Check booking status by booking ID or waiting ID (`GET /bookings/{id}/status`).
+   - Cancel bookings (`DELETE /bookings/{id}`) with automated seat promotion for queued passengers.
+5. **TTE Ticket Verification Tab:**
+   - Inspect full passenger ticket details (`GET /tickets/{id}`).
+   - Verify ticket for boarding (`POST /tickets/{id}/verify`) with role-based restriction (TTE only).
+6. **Admin Portal Tab:**
+   - Edit train route, name, and seat capacity (`PUT /trains/{id}`).
+   - Remove decommissioned trains (`DELETE /trains/{id}`).
+7. **User Accounts Tab:**
+   - Register new accounts (`POST /users/register`) and authenticate (`POST /users/login`).
+8. **Real-Time FastAPI Activity Console:**
+   - Displays real-time HTTP requests, response status codes (`200 OK`, `400 Bad Request`, `403 Forbidden`, `422 Unprocessable Entity`), and JSON payloads at the bottom of the screen.
+
+---
+
 ## Core Business Logic & Helper Functions
 
 The application centralizes core business rules inside modular helper functions in `project_main.py`:
@@ -334,15 +371,37 @@ The application centralizes core business rules inside modular helper functions 
    pip install fastapi uvicorn pydantic
    ```
 
-### Running the Application
+### Running the Application (Uvicorn)
 
-Start the local development server using Uvicorn:
+Start the unified backend and frontend server using Uvicorn:
 
 ```bash
 uvicorn project_main:app --reload
 ```
 
-The application server will start at `http://127.0.0.1:8000`.
+The server will initialize at `http://127.0.0.1:8000`.
+
+### Using the Frontend Application
+
+1. Open your web browser and navigate to:
+   ```text
+   http://127.0.0.1:8000/
+   ```
+2. **Test Passenger Flow:**
+   - Select **Rahul Sharma (Passenger)** from the top-right switcher.
+   - Go to **Trains & Availability**, pick train `101`, and click **Query Seat Availability**.
+   - Go to **Book Ticket** and submit a reservation for date `2026-12-15`.
+   - Inspect the **Live API Response Log** at the bottom to see the `POST /bookings` JSON response.
+3. **Test TTE Flow:**
+   - Switch active user to **Amit Verma (TTE)**.
+   - Go to **TTE Ticket Verification**, enter Ticket ID `5001`, and click **Verify Ticket**.
+   - Try verifying with user ID `1` (Passenger) to see FastAPI reject with `403 Forbidden` (`Access denied`).
+4. **Test Admin Flow:**
+   - Switch active user to **Admin User**.
+   - Go to **Admin Portal**, enter Train ID `101`, and update the train name or seat capacity.
+5. **View Interactive API Documentation:**
+   - Swagger UI: `http://127.0.0.1:8000/docs`
+   - ReDoc UI: `http://127.0.0.1:8000/redoc`
 
 ---
 
@@ -351,6 +410,8 @@ The application server will start at `http://127.0.0.1:8000`.
 ```text
 cybernauts/
 ├── project_main.py     # Main application file (FastAPI routes, Pydantic models, domain logic)
+├── static/
+│   └── index.html      # Interactive Single-Page Application (Frontend Web UI)
 ├── README.md           # Project documentation and API specification
 ├── users.json          # (Persistence store) User accounts & credentials
 ├── trains.json         # (Persistence store) Train schedules and seat capacities
