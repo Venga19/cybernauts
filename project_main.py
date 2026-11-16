@@ -2,7 +2,7 @@ import json
 import os
 
 from fastapi import FastAPI, HTTPException, status
-from   import BaseModel, Field
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime, date
 
