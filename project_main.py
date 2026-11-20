@@ -404,15 +404,6 @@ def update_train(train_id: int, train_update: TrainUpdate, user_id: int):
         "train": train
     }
 
-#Endpoint 8
-@app.delete("/trains/{train_id}",summary="Remove a Train (Admin Only)")
-def delete_train(train_id: int, user_id: int):
-    check_role(user_id,"Admin")
-    train= find_train(train_id)
-    trains.remove(train)
-    save_data(TRAINS_FILE,trains)
-    return{"message": "Train removed","train_id":train["train_id"]}
-
 #Endpoint 14
 @app.get("/tickets/{ticket_id}", response_model=TicketResponse, summary="View ticket details")
 def get_ticket_details(ticket_id: int):
@@ -437,37 +428,6 @@ def verify_ticket(ticket_id: int, user_id: int):
         "verified": True,
         "ticket": ticket
     }
-
-#Endpoint 17
-@app.get("/bookings/{booking_id}/status",summary="Check booking status(Confirmed/Waiting/Cancelled)", response_model=dict[str,str])
-def get_booking_status(booking_id: int, user_id: int):
-    user=find_user(user_id)
-    booking=next((u for u in bookings if u["booking_id"] == booking_id), None) #Cancelled booking are not stored anywhere, cant display them
-    waiting=next((u for u in waiting_list if u["waiting_id"] == booking_id), None) 
-    if booking is None:
-        if waiting is None  or waiting["user_id"]!=user["user_id"]:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
-        else:
-             return {"status":waiting["waiting_status"]}
-
-#Endpoint 16
-@app.get("/trains/{train_id}/seats",summary="Check available seats on a train")
-def seat_available(train_id: int,journey_date: Optional[date]=None):
-    train= find_train(train_id)
-    dates = {b["journey_date"] for b in bookings if b["train_id"] == train_id} if journey_date is None else {str(journey_date)}
-    seat_details = [
-    {
-        "journey date": Date,
-        "total seats": train["total_seats"],
-        "available seats": train["total_seats"]
-                           - sum(1 for b in bookings
-                                 if b["train_id"] == train["train_id"]
-                                 and b["journey_date"] == Date
-                                 and b["booking_status"] == "Confirmed"),
-    }
-    for Date in sorted(dates)
-]
-    return seat_details
 
 
 
@@ -604,6 +564,115 @@ def cancel_booking(booking_id: int, user_id: int):
         "booking_status": booking["booking_status"]
     }
 
+# Endpoint 8: Remove a Train (Admin Only)
+@app.delete("/trains/{train_id}", summary="Remove a Train (Admin Only)")
+def delete_train(train_id: int, user_id: int):
+    check_role(user_id, "Admin")
+    train = find_train(train_id)
+
+    # Prevent deleting a train that still has active confirmed bookings
+    active_bookings = [
+        b for b in bookings
+        if b["train_id"] == train_id and b["booking_status"] == "Confirmed"
+    ]
+    if active_bookings:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete train with active confirmed bookings"
+        )
+
+    trains.remove(train)
+    save_data(TRAINS_FILE, trains)
+    return {
+        "message": "Train removed successfully",
+        "train_id": train["train_id"],
+        "train_name": train["train_name"],
+        "train_number": train["train_number"]
+    }
+
+
+# Endpoint 16: Check available seats on a train
+# (Place BEFORE /trains/{train_id} if adding alongside Endpoint 5)
+@app.get("/trains/{train_id}/seats", summary="Check available seats on a train")
+def seat_available(train_id: int, journey_date: Optional[date] = None):
+    train = find_train(train_id)
+
+    if journey_date is not None:
+        dates = {str(journey_date)}
+    else:
+        dates = {b["journey_date"] for b in bookings if b["train_id"] == train_id}
+
+    # If no date was specified and no bookings exist yet, return default train capacity
+    if not dates:
+        return [
+            {
+                "train_id": train["train_id"],
+                "journey_date": None,
+                "total_seats": train["total_seats"],
+                "booked_seats": 0,
+                "available_seats": train["total_seats"]
+            }
+        ]
+
+    seat_details = []
+    for d in sorted(dates):
+        booked = sum(
+            1 for b in bookings
+            if b["train_id"] == train["train_id"]
+            and b["journey_date"] == d
+            and b["booking_status"] == "Confirmed"
+        )
+        seat_details.append({
+            "train_id": train["train_id"],
+            "journey_date": d,
+            "total_seats": train["total_seats"],
+            "booked_seats": booked,
+            "available_seats": max(0, train["total_seats"] - booked)
+        })
+
+    return seat_details
+
+
+# Endpoint 17: Check booking status (Confirmed/Waiting/Cancelled)
+# (Place BEFORE /bookings/{booking_id} when Endpoint 11 is added)
+@app.get("/bookings/{booking_id}/status", summary="Check booking status (Confirmed/Waiting/Cancelled)")
+def get_booking_status(booking_id: int, user_id: int):
+    user = find_user(user_id)
+
+    booking = next((b for b in bookings if b["booking_id"] == booking_id), None)
+    if booking is not None:
+        if booking["user_id"] != user["user_id"] and user["role"] != "Admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You do not own this booking"
+            )
+        return {
+            "booking_id": booking["booking_id"],
+            "user_id": booking["user_id"],
+            "train_id": booking["train_id"],
+            "journey_date": booking["journey_date"],
+            "status": booking["booking_status"]
+        }
+
+    waiting = next((w for w in waiting_list if w["waiting_id"] == booking_id), None)
+    if waiting is not None:
+        if waiting["user_id"] != user["user_id"] and user["role"] != "Admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You do not own this waiting list entry"
+            )
+        return {
+            "waiting_id": waiting["waiting_id"],
+            "user_id": waiting["user_id"],
+            "train_id": waiting["train_id"],
+            "journey_date": waiting["journey_date"],
+            "status": waiting["waiting_status"]
+        }
+
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Booking not found"
+    )
 
 
 
