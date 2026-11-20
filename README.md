@@ -1,6 +1,6 @@
 # Railway Reservation System API
 
-A lightweight, robust RESTful API for managing railway operations, passenger registration, authentication, train inquiries, ticket bookings, and ticket verification built with **FastAPI** and **Pydantic**.
+A lightweight, robust RESTful API for managing railway operations, passenger registration, role-based authentication, train inquiries, seat availability, ticket bookings, automated waiting lists, and ticket verification built with **FastAPI** and **Pydantic**.
 
 ---
 
@@ -8,25 +8,30 @@ A lightweight, robust RESTful API for managing railway operations, passenger reg
 
 - [Overview](#overview)
 - [Key Features](#key-features)
-- [Project Architecture](#project-architecture)
+- [System Architecture](#system-architecture)
 - [Data Storage & Persistence](#data-storage--persistence)
-- [Configuration & Settings](#configuration--settings)
+- [Configuration & Policy Settings](#configuration--policy-settings)
+- [Data Models & Validation Rules (Pydantic Schemas)](#data-models--validation-rules-pydantic-schemas)
+  - [Field Constraints & Input Validation](#field-constraints--input-validation)
+  - [Model Specifications](#model-specifications)
 - [API Endpoints](#api-endpoints)
-  - [User Management](#user-management)
-  - [Interactive Documentation](#interactive-documentation)
-- [Data Models (Schemas)](#data-models-schemas)
+  - [User Authentication & Management](#user-authentication--management)
+  - [Train Management & Inquiry](#train-management--inquiry)
+  - [Booking & Waitlist Management](#booking--waitlist-management)
+  - [Ticketing & Ticket Verification](#ticketing--ticket-verification)
+  - [Interactive API Documentation](#interactive-api-documentation)
 - [Core Business Logic & Helper Functions](#core-business-logic--helper-functions)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running the Server](#running-the-server)
+  - [Environment Setup & Installation](#environment-setup--installation)
+  - [Running the Application](#running-the-application)
 - [Project Structure](#project-structure)
 
 ---
 
 ## Overview
 
-The **Railway Reservation System** provides backend services to manage railway reservation workflows. It supports multiple user personas (Passenger, Admin, and TTE), manages train schedules, ensures seat availability before booking, prevents invalid/past-date bookings, and provides ticket validation.
+The **Railway Reservation System** provides backend services designed to automate railway ticketing and reservation workflows. It enforces strict Role-Based Access Control (supporting Passenger, Admin, and TTE personas), validates seat capacities, prevents invalid/past-date bookings, manages a FIFO waiting list with automatic seat reallocation upon cancellations, and provides ticket verification for onboard examiners.
 
 ---
 
@@ -34,39 +39,43 @@ The **Railway Reservation System** provides backend services to manage railway r
 
 - **User Authentication & Role-Based Access Control (RBAC):**
   - Registration with duplicate email prevention.
-  - Secure login endpoint verifying user credentials.
-  - Distinct roles: `Passenger`, `Admin`, and `TTE` (Traveling Ticket Examiner).
-- **Train Management & Search:**
-  - Route planning (source to destination) with train numbers and total seat capacities.
-  - Search trains by source, destination, and journey date.
-- **Booking & Seat Availability:**
-  - Seat availability checking based on confirmed bookings per train and journey date.
-  - Past-date booking prevention to enforce schedule validity.
-  - Ownership validation ensuring users can only modify their own bookings.
-- **Ticketing & Verification:**
-  - Confirmation status tracking.
-  - Ticket validation for TTE inspection (only confirmed tickets are valid).
-  - Dynamic fare calculation based on base rates and distance factors.
-- **Auto-Initializing JSON Persistence:**
-  - Stores data in flat JSON files (`users.json`, `trains.json`, `bookings.json`, `tickets.json`).
-  - Automatically seeds starter data on initial launch if files do not exist.
-- **Interactive Documentation:**
-  - Auto-generated Swagger UI and ReDoc interfaces via FastAPI.
+  - Secure credential-based login verification.
+  - Distinct system roles: `Passenger`, `Admin`, and `TTE` (Traveling Ticket Examiner).
+  - Admin-protected endpoints (e.g., train removal).
+- **Train Management & Route Search:**
+  - Route configurations (source station, destination station, train number, and total capacity).
+  - Seat availability checking by train and journey date.
+  - Station-to-station train search filters.
+- **Booking & Dynamic Seat Engine:**
+  - Real-time seat availability calculation subtracting confirmed bookings from total coach capacity.
+  - Strict past-date prevention preventing booking departures earlier than the current date.
+  - Booking ownership verification ensuring users can only view or modify their own bookings.
+- **Automated Waiting List & Cancellation Handling:**
+  - When train capacity is exhausted, booking requests are automatically enqueued to a waiting list.
+  - Upon booking cancellation, the newly freed seat is automatically reallocated to the next queued waiting-list passenger.
+- **Ticketing & Fare Calculation:**
+  - Dynamic ticket status verification (`Confirmed` vs `Waiting`).
+  - Distance and base-fare computation logic for fare estimates.
+- **Strict Pydantic Input Validation:**
+  - All input payloads and responses are enforced with Pydantic `Field()` constraints (boundary limits, length limits, and positive integer validation).
+- **Zero-Dependency JSON Persistence:**
+  - Stores all records in modular JSON files (`users.json`, `trains.json`, `bookings.json`, `tickets.json`, `waiting_list.json`).
+  - Auto-initializes starter data on initial launch if files do not exist.
 
 ---
 
-## Project Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
-    Client[Client / Frontend / Postman]
+    Client[Client / Frontend / API Tester]
     API[FastAPI Application: project_main.py]
 
     subgraph Core Modules
-        Auth[User Auth & RBAC]
-        TrainMgmt[Train Lookup & Search]
-        BookingEng[Booking & Seat Engine]
-        TicketVerif[Ticket Validation & Fare Engine]
+        Auth[User Auth & RBAC Engine]
+        TrainMgmt[Train Lookup & Seat Engine]
+        BookingEng[Booking & Waitlist Engine]
+        TicketVerif[Ticket Verification & Fare Engine]
     end
 
     subgraph Storage [JSON Persistence Layer]
@@ -74,9 +83,10 @@ flowchart TD
         TrainsFile[(trains.json)]
         BookingsFile[(bookings.json)]
         TicketsFile[(tickets.json)]
+        WaitlistFile[(waiting_list.json)]
     end
 
-    Client <-->|HTTP Requests| API
+    Client <-->|HTTP Requests / Responses| API
     API --> Auth
     API --> TrainMgmt
     API --> BookingEng
@@ -85,6 +95,7 @@ flowchart TD
     Auth <--> UsersFile
     TrainMgmt <--> TrainsFile
     BookingEng <--> BookingsFile
+    BookingEng <--> WaitlistFile
     TicketVerif <--> TicketsFile
 ```
 
@@ -92,45 +103,73 @@ flowchart TD
 
 ## Data Storage & Persistence
 
-The application uses JSON files for persistence, making it lightweight and zero-dependency for databases.
+The application employs a lightweight, file-based JSON persistence layer requiring no external database servers:
 
-- **Data Directory:** Configurable via the `LIBRARY_DATA` environment variable. Defaults to the directory containing `project_main.py`.
+- **Storage Location:** Configurable via the `LIBRARY_DATA` environment variable; defaults to the application directory.
 - **Files Managed:**
-  - `users.json`: Stores registered user profiles and roles.
-  - `trains.json`: Stores train details, routes, and capacities.
-  - `bookings.json`: Stores journey reservations and booking statuses.
-  - `tickets.json`: Stores passenger seat allocations and ticket confirmation statuses.
+  - `users.json`: Registered user accounts, passwords, and assigned roles.
+  - `trains.json`: Train catalog, numbers, routes, and total seat capacities.
+  - `bookings.json`: Active confirmed journey reservations.
+  - `tickets.json`: Issued ticket records, seat numbers, and passenger names.
+  - `waiting_list.json`: Queue of waitlisted booking requests pending seat availability.
 
-> **Note:** If data files do not exist or are empty, the application auto-initializes them with predefined starter datasets (sample users including Admin, TTE, and Passenger, sample train routes, and sample confirmed bookings).
+> **Auto-Seeding:** If storage files are absent, the application automatically initializes them with sample starter records for users (Passenger, Admin, TTE), trains, confirmed bookings, and waitlist entries.
 
 ---
 
-## Configuration & Settings
+## Configuration & Policy Settings
 
-Configurable policy toggles defined in [project_main.py](file:///home/shauryarathore/Documents/GitHub/cybernauts/project_main.py):
+System policies are controlled via configuration toggles defined in `project_main.py`:
 
-| Setting Variable | Default | Description |
+| Setting Variable | Default | Purpose |
 | :--- | :---: | :--- |
-| `UNIQUE_TRAIN_NUMBER` | `True` | Enforces unique train numbers across the system |
-| `CHECK_SEAT_AVAILABILITY` | `True` | Ensures seat availability before booking |
-| `PREVENT_PAST_BOOKINGS` | `True` | Disallows bookings on dates prior to today |
-| `CHECK_BOOKING_OWNERSHIP` | `True` | Verifies the user owns the booking being queried/modified |
-| `VERIFY_CONFIRMED_TICKETS_ONLY` | `True` | Ensures only tickets marked `Confirmed` are validated |
+| `UNIQUE_TRAIN_NUMBER` | `True` | Enforces uniqueness across train identification numbers |
+| `PREVENT_PAST_BOOKINGS` | `True` | Disallows ticket reservations for dates earlier than today |
+| `CHECK_BOOKING_OWNERSHIP` | `True` | Restricts booking cancellation and queries to the booking owner |
+| `VERIFY_CONFIRMED_TICKETS_ONLY` | `True` | Restricts valid ticket verification exclusively to confirmed statuses |
+
+---
+
+## Data Models & Validation Rules (Pydantic Schemas)
+
+All request payloads and response contracts are built using Pydantic `BaseModel` classes with explicit `Field()` constraint limits to guarantee schema compliance, data sanitization, and automatic generation of OpenAPI documentation.
+
+### Field Constraints & Input Validation
+
+The system enforces input boundaries using `Field()`:
+- **Required Fields (`...`):** Ensures mandatory values cannot be omitted from request bodies.
+- **String Length Limits (`min_length`, `max_length`):** Prevents empty strings and buffer-overflow/DoS payload sizes.
+- **Numeric Limits (`ge`, `le`):** Enforces positive IDs (`ge=1`), valid seat counts (`ge=1, le=5000`), and non-negative available seat counts (`ge=0`).
+
+### Model Specifications
+
+| Model Class | Field Name | Data Type | Validation Rules / Limits | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **`UserCreate`** | `name`<br>`email`<br>`password`<br>`role` | `str`<br>`str`<br>`str`<br>`str` | `min_length=1, max_length=100`<br>`min_length=5, max_length=100`<br>`min_length=6, max_length=128`<br>`min_length=3, max_length=20` | Full name<br>Email address<br>Password (min 6 chars)<br>Role (`Passenger`, `Admin`, `TTE`) |
+| **`UserUpdate`** | `name`<br>`email` | `Optional[str]`<br>`Optional[str]` | `default=None, min_length=1, max_length=100`<br>`default=None, min_length=5, max_length=100` | Optional update fields |
+| **`UserResponse`** | `message`<br>`user_id`<br>`name`<br>`email`<br>`role` | `str`<br>`int`<br>`str`<br>`str`<br>`str` | `min_length=1, max_length=200`<br>`ge=1`<br>`min_length=1, max_length=100`<br>`min_length=5, max_length=100`<br>`min_length=3, max_length=20` | Response status message<br>User ID ($\ge 1$)<br>User name<br>Email<br>Role |
+| **`UserDetails`** | `user_id`<br>`name`<br>`email`<br>`role` | `int`<br>`str`<br>`str`<br>`str` | `ge=1`<br>`min_length=1, max_length=100`<br>`min_length=5, max_length=100`<br>`min_length=3, max_length=20` | User profile representation |
+| **`TrainCreate`** | `train_name`<br>`train_number`<br>`source`<br>`destination`<br>`total_seats` | `str`<br>`str`<br>`str`<br>`str`<br>`int` | `min_length=1, max_length=100`<br>`min_length=1, max_length=20`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=100`<br>`ge=1, le=5000` | Train title<br>Train number<br>Origin station<br>Terminus station<br>Capacity ($1 \le \text{seats} \le 5000$) |
+| **`TrainUpdate`** | `train_name`<br>`source`<br>`destination`<br>`total_seats` | `Optional[str]`<br>`Optional[str]`<br>`Optional[str]`<br>`Optional[int]` | `default=None, min_length=1, max_length=100`<br>`default=None, min_length=1, max_length=100`<br>`default=None, min_length=1, max_length=100`<br>`default=None, ge=1, le=5000` | Optional train modifications |
+| **`TrainResponse`** | `train_id`<br>`train_name`<br>`train_number`<br>`source`<br>`destination`<br>`total_seats`<br>`available_seats` | `int`<br>`str`<br>`str`<br>`str`<br>`str`<br>`int`<br>`int` | `ge=1`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=20`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=100`<br>`ge=1, le=5000`<br>`ge=0, le=5000` | Train ID ($\ge 1$)<br>Train name<br>Train number<br>Source<br>Destination<br>Capacity<br>Available seats ($\ge 0$) |
+| **`BookingCreate`** | `user_id`<br>`train_id`<br>`journey_date` | `int`<br>`int`<br>`date` | `ge=1`<br>`ge=1`<br>ISO Date format (`YYYY-MM-DD`) | Passenger ID<br>Train ID<br>Date of journey |
+| **`BookingResponse`** | `message`<br>`booking_id`<br>`user_id`<br>`train_id`<br>`journey_date`<br>`booking_status` | `str`<br>`int`<br>`int`<br>`int`<br>`date`<br>`str` | `min_length=1, max_length=200`<br>`ge=1`<br>`ge=1`<br>`ge=1`<br>ISO Date format (`YYYY-MM-DD`)<br>`min_length=1, max_length=50` | Operation feedback<br>Booking ID ($\ge 1$)<br>User ID<br>Train ID<br>Journey date<br>Status (`Confirmed`, `Cancelled`, `Waiting`) |
+| **`TicketCreate`** | `booking_id`<br>`passenger_name` | `int`<br>`str` | `ge=1`<br>`min_length=1, max_length=100` | Associated booking ID<br>Passenger legal name |
+| **`TicketResponse`** | `ticket_id`<br>`booking_id`<br>`seat_number`<br>`passenger_name`<br>`ticket_status` | `int`<br>`int`<br>`str`<br>`str`<br>`str` | `ge=1`<br>`ge=1`<br>`min_length=1, max_length=20`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=50` | Ticket ID ($\ge 1$)<br>Booking ID<br>Allocated seat (e.g. `A1-25`)<br>Passenger name<br>Status (`Confirmed`) |
 
 ---
 
 ## API Endpoints
 
-### User Management
+### User Authentication & Management
 
-| Method | Endpoint | Description | Request Body / Params |
+| Method | Endpoint | Description | Parameters / Payload |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/users/register` | Register a new user | `UserCreate` (JSON) |
-| `POST` | `/users/login` | Authenticate an existing user | Query params: `email`, `password` |
-| `GET` | `/users/{user_id}` | Fetch user profile details | Path param: `user_id` |
+| `POST` | `/users/register` | Register a new user | Body: `UserCreate` |
+| `POST` | `/users/login` | Authenticate an existing user | Query: `email`, `password` |
+| `GET` | `/users/{user_id}` | Retrieve profile details | Path: `user_id` |
 
-#### 1. Register User (`POST /users/register`)
-
+#### Sample: Register User (`POST /users/register`)
 **Request Body:**
 ```json
 {
@@ -140,7 +179,6 @@ Configurable policy toggles defined in [project_main.py](file:///home/shauryarat
   "role": "Passenger"
 }
 ```
-
 **Response (`200 OK`):**
 ```json
 {
@@ -152,78 +190,117 @@ Configurable policy toggles defined in [project_main.py](file:///home/shauryarat
 }
 ```
 
-#### 2. User Login (`POST /users/login`)
+---
 
-**Request:**
-`POST /users/login?email=jane@example.com&password=securepassword`
+### Train Management & Inquiry
 
+| Method | Endpoint | Description | Parameters / Payload | Access |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/trains/{train_id}/seats` | Check total and available seats | Path: `train_id`, Query: `journey_date` (Optional) | Public |
+| `PUT` | `/trains/{train_id}` | Update train attributes (name, route, seats) | Path: `train_id`, Query: `user_id`, Body: `TrainUpdate` | **Admin Only** |
+| `DELETE` | `/trains/{train_id}` | Remove a train from service | Path: `train_id`, Query: `user_id` | **Admin Only** |
+
+#### Sample: Check Seat Availability (`GET /trains/101/seats?journey_date=2026-12-15`)
 **Response (`200 OK`):**
 ```json
-{
-  "message": "Login successful",
-  "user_id": 4,
-  "name": "Jane Doe",
-  "email": "jane@example.com",
-  "role": "Passenger"
-}
+[
+  {
+    "journey date": "2026-12-15",
+    "total seats": 100,
+    "available seats": 99
+  }
+]
 ```
-
-#### 3. Get User Details (`GET /users/{user_id}`)
-
-**Request:**
-`GET /users/4`
-
-**Response (`200 OK`):**
-```json
-{
-  "user_id": 4,
-  "name": "Jane Doe",
-  "email": "jane@example.com",
-  "role": "Passenger"
-}
-```
-
-### Interactive Documentation
-
-FastAPI provides built-in interactive documentation once the application is running:
-- **Swagger UI:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **ReDoc:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
 
 ---
 
-## Data Models (Schemas)
+### Booking & Waitlist Management
 
-Built using Pydantic for validation and serialization:
+| Method | Endpoint | Description | Parameters / Payload |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/bookings` | Reserve a seat on a train (queues to waitlist if fully booked) | Body: `BookingCreate` |
+| `DELETE` | `/bookings/{booking_id}` | Cancel reservation & reallocate seat to waitlist passenger | Path: `booking_id`, Query: `user_id` |
+| `GET` | `/booking_status` | Query booking status by date and train | Query: `user_id`, `train_id`, `journey_date` |
+| `GET` | `/bookings/{booking_id}/status` | Check if booking is Confirmed or Waiting | Path: `booking_id`, Query: `user_id` |
 
-- **User Schemas:**
-  - `UserCreate`: `name`, `email`, `password`, `role`
-  - `UserUpdate`: `name` (optional), `email` (optional)
-  - `UserResponse`: `message`, `user_id`, `name`, `email`, `role`
-  - `UserDetails`: `user_id`, `name`, `email`, `role`
-- **Train Schemas:**
-  - `TrainCreate`: `train_name`, `train_number`, `source`, `destination`, `total_seats`
-  - `TrainUpdate`: `train_name` (optional), `source` (optional), `destination` (optional), `total_seats` (optional)
-  - `TrainResponse`: `train_id`, `train_name`, `train_number`, `source`, `destination`, `total_seats`, `available_seats`
-- **Booking Schemas:**
-  - `BookingCreate`: `user_id`, `train_id`, `journey_date`
-  - `BookingResponse`: `booking_id`, `user_id`, `train_id`, `journey_date`, `booking_status`
-- **Ticket Schemas:**
-  - `TicketCreate`: `booking_id`, `passenger_name`
-  - `TicketResponse`: `ticket_id`, `booking_id`, `seat_number`, `passenger_name`, `ticket_status`
+#### Sample: Book Ticket (`POST /bookings`)
+**Request Body:**
+```json
+{
+  "user_id": 1,
+  "train_id": 101,
+  "journey_date": "2026-12-15"
+}
+```
+**Response (`200 OK`):**
+```json
+{
+  "message": "Booking successful",
+  "booking_id": 1002,
+  "user_id": 1,
+  "train_id": 101,
+  "journey_date": "2026-12-15",
+  "booking_status": "Confirmed"
+}
+```
+
+---
+
+### Ticketing & Ticket Verification
+
+| Method | Endpoint | Description | Parameters / Payload | Access |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/tickets/{ticket_id}` | View full passenger ticket details | Path: `ticket_id` | Public |
+| `POST` | `/tickets/{ticket_id}/verify` | Validate ticket status during boarding | Path: `ticket_id`, Query: `user_id` | **TTE Only** |
+
+#### Sample: View Ticket Details (`GET /tickets/5001`)
+**Response (`200 OK`):**
+```json
+{
+  "ticket_id": 5001,
+  "booking_id": 1001,
+  "seat_number": "A1-25",
+  "passenger_name": "Rahul Sharma",
+  "ticket_status": "Confirmed"
+}
+```
+
+#### Sample: Verify Ticket (`POST /tickets/5001/verify?user_id=3`)
+**Response (`200 OK`):**
+```json
+{
+  "message": "Ticket verified successfully",
+  "ticket_id": 5001,
+  "booking_id": 1001,
+  "passenger_name": "Rahul Sharma",
+  "seat_number": "A1-25",
+  "ticket_status": "Confirmed",
+  "verified": true
+}
+```
+
+---
+
+### Interactive API Documentation
+
+FastAPI automatically serves interactive, live documentation directly from the application schema:
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **ReDoc UI:** `http://127.0.0.1:8000/redoc`
 
 ---
 
 ## Core Business Logic & Helper Functions
 
-The application includes helper functions encapsulating domain logic in [project_main.py](file:///home/shauryarathore/Documents/GitHub/cybernauts/project_main.py):
+The application centralizes core business rules inside modular helper functions in `project_main.py`:
 
-- `check_role(user_id, required_role)`: Validates user permissions against required role (`Passenger`, `Admin`, `TTE`).
-- `check_seat_availability(train_id, journey_date)`: Computes available seats by subtracting confirmed bookings from the train's total seat capacity.
-- `check_departure_date(journey_date)`: Blocks booking requests for past dates.
-- `check_booking_ownership(user_id, booking_id)`: Enforces data isolation between users.
-- `validate_ticket(ticket_id)`: Checks ticket existence and verifies confirmed status.
-- `calculate_fare(train_id, journey_date)`: Calculates fare using base fare and distance multipliers.
-- `search_trains(source, destination, journey_date)`: Filters trains by route and seat availability.
+- **`check_role(user_id, required_role)`:** Enforces RBAC permissions. Verifies the requesting user holds the required role (e.g. `Admin` for train deletion); returns `403 Forbidden` if unauthorized.
+- **`check_seat_availability(train_id, journey_date)`:** Queries the persistence layer to count confirmed bookings for a specific train and date, returning whether available capacity remains.
+- **`add_to_waiting_list(booking)`:** Automatically enqueues booking requests to `waiting_list.json` when train capacity is reached.
+- **`check_departure_date(journey_date)`:** Blocks past-dated bookings by comparing against `date.today()`, raising `400 Bad Request`.
+- **`check_booking_ownership(user_id, booking_id)`:** Enforces data isolation ensuring passengers can only cancel or view their own reservations.
+- **`validate_ticket(ticket_id)`:** Verifies ticket validity and checks that status is `Confirmed` (for TTE inspection).
+- **`calculate_fare(train_id, journey_date)`:** Multiplies base fare by distance factors to return ticket pricing.
+- **`search_trains(source, destination, journey_date)`:** Case-insensitively matches train routes and filters by seat availability.
 
 ---
 
@@ -231,38 +308,41 @@ The application includes helper functions encapsulating domain logic in [project
 
 ### Prerequisites
 
-- Python 3.9+
-- Pip package manager
+- **Python 3.9+**
+- **pip** package manager
 
-### Installation
+### Environment Setup & Installation
 
-1. **Clone the repository:**
+1. **Navigate to the project root directory:**
    ```bash
-   git clone https://github.com/lakshgoel2007-coder/cybernauts.git
    cd cybernauts
    ```
 
 2. **Create and activate a virtual environment:**
    ```bash
+   # On macOS/Linux:
    python3 -m venv .venv
    source .venv/bin/activate
-   # On Windows: .venv\Scripts\activate
+
+   # On Windows:
+   python -m venv .venv
+   .venv\Scripts\activate
    ```
 
-3. **Install dependencies:**
+3. **Install required dependencies:**
    ```bash
    pip install fastapi uvicorn pydantic
    ```
 
-### Running the Server
+### Running the Application
 
-Start the API server with Uvicorn:
+Start the local development server using Uvicorn:
 
 ```bash
 uvicorn project_main:app --reload
 ```
 
-The server will start at `http://127.0.0.1:8000`.
+The application server will start at `http://127.0.0.1:8000`.
 
 ---
 
@@ -270,11 +350,11 @@ The server will start at `http://127.0.0.1:8000`.
 
 ```text
 cybernauts/
-├── project_main.py     # Main application file (FastAPI routes, models, business logic)
-├── README.md           # Project documentation
-├── testfile.py         # Test script for repo verification
-├── users.json          # (Generated on run) User persistence data
-├── trains.json         # (Generated on run) Train persistence data
-├── bookings.json       # (Generated on run) Booking persistence data
-└── tickets.json        # (Generated on run) Ticket persistence data
+├── project_main.py     # Main application file (FastAPI routes, Pydantic models, domain logic)
+├── README.md           # Project documentation and API specification
+├── users.json          # (Persistence store) User accounts & credentials
+├── trains.json         # (Persistence store) Train schedules and seat capacities
+├── bookings.json       # (Persistence store) Confirmed bookings
+├── tickets.json        # (Persistence store) Passenger ticket records
+└── waiting_list.json   # (Persistence store) Automated passenger waitlist queue
 ```
