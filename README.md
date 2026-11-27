@@ -198,7 +198,8 @@ The system enforces input boundaries using `Field()`:
 
 | Method | Endpoint | Description | Parameters / Payload | Access |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/trains/{train_id}/seats` | Check total and available seats | Path: `train_id`, Query: `journey_date` (Optional) | Public |
+| `GET` | `/trains/search` | Search trains by source, destination, and optional date | Query: `source`, `destination`, `journey_date` (Optional) | Public |
+| `GET` | `/trains/{train_id}/seats` | Check total, booked, and available seats | Path: `train_id`, Query: `journey_date` (Optional) | Public |
 | `PUT` | `/trains/{train_id}` | Update train attributes (name, route, seats) | Path: `train_id`, Query: `user_id`, Body: `TrainUpdate` | **Admin Only** |
 | `DELETE` | `/trains/{train_id}` | Remove a train from service | Path: `train_id`, Query: `user_id` | **Admin Only** |
 
@@ -207,9 +208,11 @@ The system enforces input boundaries using `Field()`:
 ```json
 [
   {
-    "journey date": "2026-12-15",
-    "total seats": 100,
-    "available seats": 99
+    "train_id": 101,
+    "journey_date": "2026-12-15",
+    "total_seats": 100,
+    "booked_seats": 1,
+    "available_seats": 99
   }
 ]
 ```
@@ -220,10 +223,11 @@ The system enforces input boundaries using `Field()`:
 
 | Method | Endpoint | Description | Parameters / Payload |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/users/{user_id}/bookings` | View all bookings and waiting list entries for a user | Path: `user_id` |
 | `POST` | `/bookings` | Reserve a seat on a train (queues to waitlist if fully booked) | Body: `BookingCreate` |
 | `DELETE` | `/bookings/{booking_id}` | Cancel reservation & reallocate seat to waitlist passenger | Path: `booking_id`, Query: `user_id` |
 | `GET` | `/booking_status` | Query booking status by date and train | Query: `user_id`, `train_id`, `journey_date` |
-| `GET` | `/bookings/{booking_id}/status` | Check if booking is Confirmed or Waiting | Path: `booking_id`, Query: `user_id` |
+| `GET` | `/bookings/{booking_id}/status` | Check if booking is Confirmed, Waiting, or Cancelled (Owner or Admin) | Path: `booking_id`, Query: `user_id` |
 
 #### Sample: Book Ticket (`POST /bookings`)
 **Request Body:**
@@ -304,14 +308,17 @@ The project includes an interactive, zero-dependency **Single Page Application (
      - **TTE:** Amit Verma (`user_id: 3`)
    - Shows active user ID and color-coded role badge; automatically updates user ID inputs across all forms.
 2. **Trains & Seat Availability Tab:**
-   - Visual catalog of active train routes (ID, Name, Number, Route, Total Capacity).
+   - Search trains by source station, destination station, and optional journey date (`GET /trains/search`).
+   - Visual catalog of starter train routes (ID, Name, Number, Route, Total Capacity) synced with admin updates/deletions.
    - Real-time seat availability inquiry by train and journey date (`GET /trains/{id}/seats`).
-   - "Book" shortcuts that automatically pre-fill the reservation form.
+   - "Book" shortcuts that automatically pre-fill the reservation form (including journey date when searched).
 3. **Book Ticket Tab:**
    - Reserve seats on any train (`POST /bookings`).
    - Displays real-time confirmation status or notifies the passenger if train is full and they have been added to the waiting list.
 4. **Check Status & Cancel Tab:**
-   - Check booking status by booking ID or waiting ID (`GET /bookings/{id}/status`).
+   - Check booking status by booking ID or waiting ID (`GET /bookings/{id}/status`, accessible to owner or Admin).
+   - View all bookings and waiting list entries for a user (`GET /users/{id}/bookings`) with quick Status/Cancel actions.
+   - Query booking status by user ID, train ID, and journey date (`GET /booking_status`).
    - Cancel bookings (`DELETE /bookings/{id}`) with automated seat promotion for queued passengers.
 5. **TTE Ticket Verification Tab:**
    - Inspect full passenger ticket details (`GET /tickets/{id}`).

@@ -280,13 +280,33 @@
 
     <!-- TAB 1: Trains & Seat Availability -->
     <div id="trainsTab" class="tab-pane active">
+      <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="card-title"><span>🔎</span> Search Trains by Route (GET /trains/search)</div>
+        <form onsubmit="handleSearchTrains(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: end;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="searchSource">Source Station</label>
+            <input type="text" id="searchSource" class="form-control" value="Bangalore" placeholder="e.g. Bangalore" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="searchDestination">Destination Station</label>
+            <input type="text" id="searchDestination" class="form-control" value="Chennai" placeholder="e.g. Chennai" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="searchJourneyDate">Journey Date (Optional)</label>
+            <input type="date" id="searchJourneyDate" class="form-control" value="2026-12-15">
+          </div>
+          <button type="submit" class="btn btn-primary">Search Trains</button>
+        </form>
+        <div id="searchTrainsResult"></div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
-          <div class="card-title"><span>🔍</span> Check Seat Availability</div>
+          <div class="card-title"><span>🔍</span> Check Seat Availability (GET /trains/{id}/seats)</div>
           <form onsubmit="handleCheckSeats(event)">
             <div class="form-group">
               <label for="seatTrainId">Train ID</label>
-              <input type="number" id="seatTrainId" class="form-control" value="101" required>
+              <input type="number" id="seatTrainId" class="form-control" value="101" min="1" required>
             </div>
             <div class="form-group">
               <label for="seatDate">Journey Date (Optional)</label>
@@ -298,9 +318,9 @@
         </div>
 
         <div class="card">
-          <div class="card-title"><span>📋</span> Predefined Trains Catalog</div>
+          <div class="card-title"><span>📋</span> Starter Trains Catalog</div>
           <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.75rem;">
-            Click <strong>"Book This"</strong> on any train to jump directly to reservation.
+            Click <strong>"Book"</strong> on any train to jump directly to reservation.
           </p>
           <div class="table-container">
             <table>
@@ -314,32 +334,7 @@
                   <th>Action</th>
                 </tr>
               </thead>
-              <tbody id="trainsTableBody">
-                <tr>
-                  <td><strong>101</strong></td>
-                  <td>Shatabdi Express</td>
-                  <td>12001</td>
-                  <td>Bangalore &rarr; Chennai</td>
-                  <td>100</td>
-                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(101)">Book</button></td>
-                </tr>
-                <tr>
-                  <td><strong>102</strong></td>
-                  <td>Rajdhani Express</td>
-                  <td>12002</td>
-                  <td>Delhi &rarr; Mumbai</td>
-                  <td>150</td>
-                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(102)">Book</button></td>
-                </tr>
-                <tr>
-                  <td><strong>103</strong></td>
-                  <td>Duronto Express</td>
-                  <td>12213</td>
-                  <td>Bangalore &rarr; Hyderabad</td>
-                  <td>120</td>
-                  <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(103)">Book</button></td>
-                </tr>
-              </tbody>
+              <tbody id="trainsTableBody"></tbody>
             </table>
           </div>
         </div>
@@ -385,15 +380,18 @@
     <div id="statusTab" class="tab-pane">
       <div class="grid-2">
         <div class="card">
-          <div class="card-title"><span>🔍</span> Check Booking Status by Booking ID</div>
+          <div class="card-title"><span>🔍</span> Check Booking Status by ID (GET /bookings/{id}/status)</div>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.9rem;">
+            Accessible by the booking owner or an <strong>Admin</strong> user. Accepts either a Booking ID or Waiting ID.
+          </p>
           <form onsubmit="handleCheckStatusById(event)">
             <div class="form-group">
               <label for="statusBookingId">Booking ID / Waiting ID</label>
-              <input type="number" id="statusBookingId" class="form-control" value="1001" required>
+              <input type="number" id="statusBookingId" class="form-control" value="1001" min="1" required>
             </div>
             <div class="form-group">
-              <label for="statusUserId">User ID (Owner)</label>
-              <input type="number" id="statusUserId" class="form-control" value="1" required>
+              <label for="statusUserId">User ID (Owner or Admin)</label>
+              <input type="number" id="statusUserId" class="form-control" value="1" min="1" required>
             </div>
             <button type="submit" class="btn btn-primary btn-block">Lookup Booking Status</button>
           </form>
@@ -405,18 +403,52 @@
           <form onsubmit="handleCancelBooking(event)">
             <div class="form-group">
               <label for="cancelBookingId">Booking ID</label>
-              <input type="number" id="cancelBookingId" class="form-control" value="1001" required>
+              <input type="number" id="cancelBookingId" class="form-control" value="1001" min="1" required>
             </div>
             <div class="form-group">
               <label for="cancelUserId">User ID (Owner)</label>
-              <input type="number" id="cancelUserId" class="form-control" value="1" required>
+              <input type="number" id="cancelUserId" class="form-control" value="1" min="1" required>
             </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-              Cancelling a booking automatically promotes the next passenger waiting in the queue!
+              Cancelling a booking cancels associated tickets and automatically promotes the next passenger waiting in the queue!
             </p>
             <button type="submit" class="btn btn-danger btn-block">Cancel Reservation</button>
           </form>
           <div id="cancelResult"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 1.5rem;">
+        <div class="card">
+          <div class="card-title"><span>📒</span> View All User Bookings &amp; Waitlist (GET /users/{id}/bookings)</div>
+          <form onsubmit="handleGetUserBookings(event)">
+            <div class="form-group">
+              <label for="myBookingsUserId">User ID</label>
+              <input type="number" id="myBookingsUserId" class="form-control" value="1" min="1" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Fetch User Bookings &amp; Waitlist</button>
+          </form>
+          <div id="myBookingsResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>📅</span> Check Status by Train &amp; Date (GET /booking_status)</div>
+          <form onsubmit="handleCheckBookingStatusQuery(event)">
+            <div class="form-group">
+              <label for="queryStatusUserId">User ID</label>
+              <input type="number" id="queryStatusUserId" class="form-control" value="1" min="1" required>
+            </div>
+            <div class="form-group">
+              <label for="queryStatusTrainId">Train ID</label>
+              <input type="number" id="queryStatusTrainId" class="form-control" value="101" min="1" required>
+            </div>
+            <div class="form-group">
+              <label for="queryStatusDate">Journey Date</label>
+              <input type="date" id="queryStatusDate" class="form-control" value="2026-12-15" required>
+            </div>
+            <button type="submit" class="btn btn-outline btn-block">Check Booking Status</button>
+          </form>
+          <div id="queryStatusResult"></div>
         </div>
       </div>
     </div>
@@ -497,14 +529,17 @@
 
         <div class="card">
           <div class="card-title"><span>🗑️</span> Remove Train (DELETE /trains/{id})</div>
+          <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+            Admin privileges required. Trains with active confirmed bookings cannot be removed (<code>400 Bad Request</code>).
+          </p>
           <form onsubmit="handleDeleteTrain(event)">
             <div class="form-group">
               <label for="delTrainId">Train ID</label>
-              <input type="number" id="delTrainId" class="form-control" value="103" required>
+              <input type="number" id="delTrainId" class="form-control" value="103" min="1" required>
             </div>
             <div class="form-group">
               <label for="delAdminUserId">Admin User ID</label>
-              <input type="number" id="delAdminUserId" class="form-control" value="2" required>
+              <input type="number" id="delAdminUserId" class="form-control" value="2" min="1" required>
             </div>
             <button type="submit" class="btn btn-danger btn-block">Delete Train</button>
           </form>
@@ -595,28 +630,103 @@
     };
     let currentUser = personas["1"];
 
+    let trainsCatalog = [
+      { train_id: 101, train_name: "Shatabdi Express", train_number: "12001", source: "Bangalore", destination: "Chennai", total_seats: 100 },
+      { train_id: 102, train_name: "Rajdhani Express", train_number: "12002", source: "Delhi", destination: "Mumbai", total_seats: 150 },
+      { train_id: 103, train_name: "Duronto Express", train_number: "12213", source: "Bangalore", destination: "Hyderabad", total_seats: 120 }
+    ];
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatApiError(data, fallback = "Request failed") {
+      if (!data) return escapeHtml(fallback);
+      if (typeof data.detail === "string") return escapeHtml(data.detail);
+      if (Array.isArray(data.detail)) {
+        return data.detail
+          .map(err => {
+            const loc = Array.isArray(err.loc) ? err.loc.join(".") : "";
+            return escapeHtml(loc ? `${loc}: ${err.msg}` : err.msg);
+          })
+          .join("<br>");
+      }
+      return escapeHtml(data.detail ? JSON.stringify(data.detail) : fallback);
+    }
+
+    function statusPill(statusText) {
+      const normalized = String(statusText || "").toLowerCase();
+      let cls = "pill-confirmed";
+      if (normalized === "waiting") cls = "pill-waiting";
+      else if (normalized === "cancelled") cls = "pill-cancelled";
+      return `<span class="pill ${cls}">${escapeHtml(statusText)}</span>`;
+    }
+
+    function renderTrainsCatalog() {
+      const tbody = document.getElementById("trainsTableBody");
+      if (!tbody) return;
+      if (trainsCatalog.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted); text-align: center;">No trains in catalog.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = trainsCatalog.map(t => `
+        <tr>
+          <td><strong>${escapeHtml(t.train_id)}</strong></td>
+          <td>${escapeHtml(t.train_name)}</td>
+          <td>${escapeHtml(t.train_number)}</td>
+          <td>${escapeHtml(t.source)} &rarr; ${escapeHtml(t.destination)}</td>
+          <td>${escapeHtml(t.total_seats)}</td>
+          <td><button class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(${Number(t.train_id)})">Book</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function setActiveUser(user) {
+      currentUser = user;
+      document.getElementById("activeUserId").textContent = currentUser.id;
+      document.getElementById("activeUserName").textContent = currentUser.name;
+
+      const tag = document.getElementById("activeUserRoleTag");
+      tag.textContent = currentUser.role;
+      tag.className = "role-tag role-" + currentUser.role;
+
+      const userInputs = ["bookUserId", "statusUserId", "cancelUserId", "myBookingsUserId", "queryStatusUserId"];
+      userInputs.forEach(inputId => {
+        const el = document.getElementById(inputId);
+        if (el) el.value = currentUser.id;
+      });
+
+      if (currentUser.role === "Admin") {
+        if (document.getElementById("upAdminUserId")) document.getElementById("upAdminUserId").value = currentUser.id;
+        if (document.getElementById("delAdminUserId")) document.getElementById("delAdminUserId").value = currentUser.id;
+      }
+      if (currentUser.role === "TTE") {
+        if (document.getElementById("verifyTteUserId")) document.getElementById("verifyTteUserId").value = currentUser.id;
+      }
+    }
+
+    function addPersonaOption(user) {
+      const key = String(user.id);
+      personas[key] = user;
+      const select = document.getElementById("personaSelect");
+      if (!select) return;
+      let option = Array.from(select.options).find(o => o.value === key);
+      if (!option) {
+        option = document.createElement("option");
+        option.value = key;
+        select.appendChild(option);
+      }
+      option.textContent = `Switch: ${user.name} (${user.role})`;
+    }
+
     function switchPersona(id) {
       if (personas[id]) {
-        currentUser = personas[id];
-        document.getElementById("activeUserId").textContent = currentUser.id;
-        document.getElementById("activeUserName").textContent = currentUser.name;
-        
-        const tag = document.getElementById("activeUserRoleTag");
-        tag.textContent = currentUser.role;
-        tag.className = "role-tag role-" + currentUser.role;
-
-        // Auto-update inputs across forms
-        if (document.getElementById("bookUserId")) document.getElementById("bookUserId").value = currentUser.id;
-        if (document.getElementById("statusUserId")) document.getElementById("statusUserId").value = currentUser.id;
-        if (document.getElementById("cancelUserId")) document.getElementById("cancelUserId").value = currentUser.id;
-        if (currentUser.role === 'Admin') {
-          if (document.getElementById("upAdminUserId")) document.getElementById("upAdminUserId").value = currentUser.id;
-          if (document.getElementById("delAdminUserId")) document.getElementById("delAdminUserId").value = currentUser.id;
-        }
-        if (currentUser.role === 'TTE') {
-          if (document.getElementById("verifyTteUserId")) document.getElementById("verifyTteUserId").value = currentUser.id;
-        }
-
+        setActiveUser(personas[id]);
         logToConsole(`Switched active user to: ${currentUser.name} (${currentUser.role}, ID: ${currentUser.id})`);
       }
     }
@@ -624,21 +734,35 @@
     function showTab(tabId) {
       document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      
+
       const target = document.getElementById(tabId);
       if (target) target.classList.add("active");
-      
-      const buttons = document.querySelectorAll(".tab-btn");
-      buttons.forEach(btn => {
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
         if (btn.getAttribute("onclick").includes(tabId)) {
           btn.classList.add("active");
         }
       });
     }
 
-    function prefillBooking(trainId) {
+    function prefillBooking(trainId, journeyDate = null) {
       document.getElementById("bookTrainId").value = trainId;
+      if (journeyDate) {
+        document.getElementById("bookJourneyDate").value = journeyDate;
+      }
       showTab("bookingTab");
+    }
+
+    function prefillStatusLookup(id, userId) {
+      document.getElementById("statusBookingId").value = id;
+      if (userId) document.getElementById("statusUserId").value = userId;
+      showTab("statusTab");
+    }
+
+    function prefillCancelBooking(bookingId, userId) {
+      document.getElementById("cancelBookingId").value = bookingId;
+      if (userId) document.getElementById("cancelUserId").value = userId;
+      showTab("statusTab");
     }
 
     function logToConsole(message, status = null, data = null) {
@@ -657,11 +781,62 @@
 
     // API Callers
 
+    async function handleSearchTrains(e) {
+      e.preventDefault();
+      const source = document.getElementById("searchSource").value.trim();
+      const destination = document.getElementById("searchDestination").value.trim();
+      const journeyDate = document.getElementById("searchJourneyDate").value;
+
+      const params = new URLSearchParams({ source, destination });
+      if (journeyDate) params.append("journey_date", journeyDate);
+      const url = `/trains/search?${params.toString()}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("searchTrainsResult");
+        if (res.ok) {
+          let html = `<div class="table-container"><table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Train Name</th>
+                <th>Number</th>
+                <th>Route</th>
+                <th>Total Seats</th>
+                <th>Available Seats</th>
+                <th>Action</th>
+              </tr>
+            </thead><tbody>`;
+          data.forEach(train => {
+            const safeDateArg = journeyDate ? `'${escapeHtml(journeyDate)}'` : "null";
+            html += `<tr>
+              <td><strong>${escapeHtml(train.train_id)}</strong></td>
+              <td>${escapeHtml(train.train_name)}</td>
+              <td>${escapeHtml(train.train_number)}</td>
+              <td>${escapeHtml(train.source)} &rarr; ${escapeHtml(train.destination)}</td>
+              <td>${escapeHtml(train.total_seats)}</td>
+              <td><strong>${escapeHtml(train.available_seats)}</strong></td>
+              <td><button type="button" class="btn btn-primary" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" onclick="prefillBooking(${Number(train.train_id)}, ${safeDateArg})">Book</button></td>
+            </tr>`;
+          });
+          html += `</tbody></table></div>`;
+          resultDiv.innerHTML = html;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "No matching trains found")}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Network Error: ${err.message}`);
+      }
+    }
+
     async function handleCheckSeats(e) {
       e.preventDefault();
       const trainId = document.getElementById("seatTrainId").value;
       const date = document.getElementById("seatDate").value;
-      const url = date ? `/trains/${trainId}/seats?journey_date=${date}` : `/trains/${trainId}/seats`;
+      const url = date ? `/trains/${trainId}/seats?journey_date=${encodeURIComponent(date)}` : `/trains/${trainId}/seats`;
 
       try {
         const res = await fetch(url);
@@ -670,14 +845,15 @@
 
         const resultDiv = document.getElementById("seatResult");
         if (res.ok) {
-          let html = `<div class="alert alert-info"><strong>Train ${trainId} Availability:</strong>`;
+          let html = `<div class="alert alert-info"><strong>Train ${escapeHtml(trainId)} Availability:</strong>`;
           data.forEach(item => {
-            html += `<div>Date: <strong>${item["journey date"]}</strong> | Total: <strong>${item["total seats"]}</strong> | Available: <strong>${item["available seats"]}</strong></div>`;
+            const dateLabel = item.journey_date ? escapeHtml(item.journey_date) : "Any Date (No bookings yet)";
+            html += `<div>Date: <strong>${dateLabel}</strong> | Total: <strong>${escapeHtml(item.total_seats)}</strong> | Booked: <strong>${escapeHtml(item.booked_seats)}</strong> | Available: <strong>${escapeHtml(item.available_seats)}</strong></div>`;
           });
           html += `</div>`;
           resultDiv.innerHTML = html;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail || "Error querying seats"}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Error querying seats")}</div>`;
         }
       } catch (err) {
         logToConsole(`Network Error: ${err.message}`);
@@ -702,13 +878,13 @@
         const resultDiv = document.getElementById("bookingResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>${data.message}!</strong><br>
-            Booking ID: <strong>${data.booking_id}</strong> | Status: <span class="pill pill-confirmed">${data.booking_status}</span>
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Booking ID: <strong>${escapeHtml(data.booking_id)}</strong> | Train ID: <strong>${escapeHtml(data.train_id)}</strong> | Date: <strong>${escapeHtml(data.journey_date)}</strong> | Status: ${statusPill(data.booking_status)}
           </div>`;
           document.getElementById("statusBookingId").value = data.booking_id;
           document.getElementById("cancelBookingId").value = data.booking_id;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-warning"><strong>Notice:</strong> ${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-warning"><strong>Notice:</strong> ${formatApiError(data, "Booking failed")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -719,7 +895,7 @@
       e.preventDefault();
       const bId = document.getElementById("statusBookingId").value;
       const uId = document.getElementById("statusUserId").value;
-      const url = `/bookings/${bId}/status?user_id=${uId}`;
+      const url = `/bookings/${bId}/status?user_id=${encodeURIComponent(uId)}`;
 
       try {
         const res = await fetch(url);
@@ -728,11 +904,16 @@
 
         const resultDiv = document.getElementById("statusIdResult");
         if (res.ok) {
+          const recordLabel = data.waiting_id !== undefined
+            ? `Waiting ID: <strong>${escapeHtml(data.waiting_id)}</strong>`
+            : `Booking ID: <strong>${escapeHtml(data.booking_id)}</strong>`;
           resultDiv.innerHTML = `<div class="alert alert-info">
-            Booking ID: <strong>${bId}</strong><br>Current Status: <strong>${data.status}</strong>
+            ${recordLabel} | User ID: <strong>${escapeHtml(data.user_id)}</strong><br>
+            Train ID: <strong>${escapeHtml(data.train_id)}</strong> | Journey Date: <strong>${escapeHtml(data.journey_date)}</strong><br>
+            Current Status: ${statusPill(data.status)}
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Booking not found")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -743,7 +924,7 @@
       e.preventDefault();
       const bId = document.getElementById("cancelBookingId").value;
       const uId = document.getElementById("cancelUserId").value;
-      const url = `/bookings/${bId}?user_id=${uId}`;
+      const url = `/bookings/${bId}?user_id=${encodeURIComponent(uId)}`;
 
       try {
         const res = await fetch(url, { method: "DELETE" });
@@ -753,11 +934,102 @@
         const resultDiv = document.getElementById("cancelResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>${data.message}!</strong><br>
-            Booking ID ${data.booking_id} cancelled. If waitlisted passengers were queued, seat was reallocated.
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Booking ID <strong>${escapeHtml(data.booking_id)}</strong> | Status: ${statusPill(data.booking_status)}<br>
+            If waitlisted passengers were queued for Train ${escapeHtml(data.train_id)} on ${escapeHtml(data.journey_date)}, the next passenger was promoted.
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Cancellation failed")}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleGetUserBookings(e) {
+      e.preventDefault();
+      const uId = document.getElementById("myBookingsUserId").value;
+      const url = `/users/${uId}/bookings`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("myBookingsResult");
+        if (res.ok) {
+          let html = `<div class="alert alert-info">
+            <strong>${escapeHtml(data.name)}</strong> (User ID: ${escapeHtml(data.user_id)}) &mdash; Total Bookings: <strong>${escapeHtml(data.total_bookings)}</strong>
+          </div>`;
+
+          if (data.bookings && data.bookings.length > 0) {
+            html += `<div class="table-container"><table>
+              <thead><tr><th>Booking ID</th><th>Train</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+            data.bookings.forEach(b => {
+              html += `<tr>
+                <td><strong>${escapeHtml(b.booking_id)}</strong></td>
+                <td>${escapeHtml(b.train_id)}</td>
+                <td>${escapeHtml(b.journey_date)}</td>
+                <td>${statusPill(b.booking_status)}</td>
+                <td style="display: flex; gap: 0.35rem;">
+                  <button type="button" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.78rem;" onclick="prefillStatusLookup(${Number(b.booking_id)}, ${Number(b.user_id)})">Status</button>
+                  <button type="button" class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.78rem;" onclick="prefillCancelBooking(${Number(b.booking_id)}, ${Number(b.user_id)})">Cancel</button>
+                </td>
+              </tr>`;
+            });
+            html += `</tbody></table></div>`;
+          } else {
+            html += `<p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">No bookings found for this user.</p>`;
+          }
+
+          if (data.waiting_list && data.waiting_list.length > 0) {
+            html += `<div class="table-container"><table>
+              <thead><tr><th>Waiting ID</th><th>Train</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>`;
+            data.waiting_list.forEach(w => {
+              html += `<tr>
+                <td><strong>${escapeHtml(w.waiting_id)}</strong></td>
+                <td>${escapeHtml(w.train_id)}</td>
+                <td>${escapeHtml(w.journey_date)}</td>
+                <td>${statusPill(w.waiting_status)}</td>
+                <td>
+                  <button type="button" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.78rem;" onclick="prefillStatusLookup(${Number(w.waiting_id)}, ${Number(w.user_id)})">Status</button>
+                </td>
+              </tr>`;
+            });
+            html += `</tbody></table></div>`;
+          }
+
+          resultDiv.innerHTML = html;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "User not found")}</div>`;
+        }
+      } catch (err) {
+        logToConsole(`Error: ${err.message}`);
+      }
+    }
+
+    async function handleCheckBookingStatusQuery(e) {
+      e.preventDefault();
+      const userId = document.getElementById("queryStatusUserId").value;
+      const trainId = document.getElementById("queryStatusTrainId").value;
+      const journeyDate = document.getElementById("queryStatusDate").value;
+      const params = new URLSearchParams({ user_id: userId, train_id: trainId, journey_date: journeyDate });
+      const url = `/booking_status?${params.toString()}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        logToConsole(`GET ${url}`, res.status, data);
+
+        const resultDiv = document.getElementById("queryStatusResult");
+        if (res.ok) {
+          resultDiv.innerHTML = `<div class="alert alert-info">
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Booking ID: <strong>${escapeHtml(data.booking_id)}</strong> | Train ID: <strong>${escapeHtml(data.train_id)}</strong><br>
+            Journey Date: <strong>${escapeHtml(data.journey_date)}</strong> | Status: ${statusPill(data.booking_status)}
+          </div>`;
+        } else {
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Booking not found")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -768,7 +1040,7 @@
       e.preventDefault();
       const tId = document.getElementById("verifyTicketId").value;
       const uId = document.getElementById("verifyTteUserId").value;
-      const url = `/tickets/${tId}/verify?user_id=${uId}`;
+      const url = `/tickets/${tId}/verify?user_id=${encodeURIComponent(uId)}`;
 
       try {
         const res = await fetch(url, { method: "POST" });
@@ -778,11 +1050,11 @@
         const resultDiv = document.getElementById("verifyResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>${data.message}!</strong><br>
-            Ticket #${data.ticket_id} | Passenger: <strong>${data.passenger_name}</strong> | Seat: <strong>${data.seat_number}</strong> | Status: <strong>${data.ticket_status}</strong>
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Ticket #${escapeHtml(data.ticket_id)} | Passenger: <strong>${escapeHtml(data.passenger_name)}</strong> | Seat: <strong>${escapeHtml(data.seat_number)}</strong> | Status: ${statusPill(data.ticket_status)} | Verified: <strong>${escapeHtml(data.verified)}</strong>
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Verification failed")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -802,14 +1074,14 @@
         const resultDiv = document.getElementById("ticketDetailsResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-info">
-            Ticket ID: <strong>${data.ticket_id}</strong><br>
-            Booking ID: <strong>${data.booking_id}</strong><br>
-            Passenger: <strong>${data.passenger_name}</strong><br>
-            Seat Number: <strong>${data.seat_number}</strong><br>
-            Status: <span class="pill pill-confirmed">${data.ticket_status}</span>
+            Ticket ID: <strong>${escapeHtml(data.ticket_id)}</strong><br>
+            Booking ID: <strong>${escapeHtml(data.booking_id)}</strong><br>
+            Passenger: <strong>${escapeHtml(data.passenger_name)}</strong><br>
+            Seat Number: <strong>${escapeHtml(data.seat_number)}</strong><br>
+            Status: ${statusPill(data.ticket_status)}
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Ticket not found")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -820,11 +1092,11 @@
       e.preventDefault();
       const trainId = document.getElementById("upTrainId").value;
       const adminId = document.getElementById("upAdminUserId").value;
-      
+
       const payload = {};
-      const name = document.getElementById("upTrainName").value;
-      const src = document.getElementById("upSource").value;
-      const dst = document.getElementById("upDestination").value;
+      const name = document.getElementById("upTrainName").value.trim();
+      const src = document.getElementById("upSource").value.trim();
+      const dst = document.getElementById("upDestination").value.trim();
       const seats = document.getElementById("upSeats").value;
 
       if (name) payload.train_name = name;
@@ -832,7 +1104,7 @@
       if (dst) payload.destination = dst;
       if (seats) payload.total_seats = parseInt(seats);
 
-      const url = `/trains/${trainId}?user_id=${adminId}`;
+      const url = `/trains/${trainId}?user_id=${encodeURIComponent(adminId)}`;
 
       try {
         const res = await fetch(url, {
@@ -845,12 +1117,17 @@
 
         const resultDiv = document.getElementById("updateTrainResult");
         if (res.ok) {
+          const idx = trainsCatalog.findIndex(t => t.train_id === data.train_id);
+          if (idx !== -1 && data.train) {
+            trainsCatalog[idx] = data.train;
+            renderTrainsCatalog();
+          }
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>${data.message}!</strong><br>
-            Train: <strong>${data.train_name}</strong> (${data.train_number}) | Route: ${data.source} &rarr; ${data.destination} | Seats: ${data.total_seats}
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Train: <strong>${escapeHtml(data.train_name)}</strong> (${escapeHtml(data.train_number)}) | Route: ${escapeHtml(data.source)} &rarr; ${escapeHtml(data.destination)} | Seats: ${escapeHtml(data.total_seats)}
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Failed to update train")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -861,7 +1138,7 @@
       e.preventDefault();
       const trainId = document.getElementById("delTrainId").value;
       const adminId = document.getElementById("delAdminUserId").value;
-      const url = `/trains/${trainId}?user_id=${adminId}`;
+      const url = `/trains/${trainId}?user_id=${encodeURIComponent(adminId)}`;
 
       try {
         const res = await fetch(url, { method: "DELETE" });
@@ -870,9 +1147,14 @@
 
         const resultDiv = document.getElementById("deleteTrainResult");
         if (res.ok) {
-          resultDiv.innerHTML = `<div class="alert alert-success"><strong>${data.message}!</strong> Train ID: ${data.train_id}</div>`;
+          trainsCatalog = trainsCatalog.filter(t => t.train_id !== data.train_id);
+          renderTrainsCatalog();
+          resultDiv.innerHTML = `<div class="alert alert-success">
+            <strong>${escapeHtml(data.message)}!</strong><br>
+            Train ID: <strong>${escapeHtml(data.train_id)}</strong> | ${escapeHtml(data.train_name)} (${escapeHtml(data.train_number)})
+          </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Failed to delete train")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -897,11 +1179,12 @@
 
         const resultDiv = document.getElementById("regResult");
         if (res.ok) {
+          addPersonaOption({ id: data.user_id, name: data.name, role: data.role });
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>Registered Successfully!</strong> User ID: <strong>${data.user_id}</strong> | Role: <strong>${data.role}</strong>
+            <strong>Registered Successfully!</strong> User ID: <strong>${escapeHtml(data.user_id)}</strong> | Role: <strong>${escapeHtml(data.role)}</strong>
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail || JSON.stringify(data)}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Registration failed")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -922,17 +1205,15 @@
         const resultDiv = document.getElementById("loginResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-success">
-            <strong>${data.message}!</strong> Logged in as ${data.name} (${data.role}, ID: ${data.user_id})
+            <strong>${escapeHtml(data.message)}!</strong> Logged in as ${escapeHtml(data.name)} (${escapeHtml(data.role)}, ID: ${escapeHtml(data.user_id)})
           </div>`;
-          // Automatically switch persona
-          currentUser = { id: data.user_id, name: data.name, role: data.role };
-          document.getElementById("activeUserId").textContent = currentUser.id;
-          document.getElementById("activeUserName").textContent = currentUser.name;
-          const tag = document.getElementById("activeUserRoleTag");
-          tag.textContent = currentUser.role;
-          tag.className = "role-tag role-" + currentUser.role;
+          const loggedInUser = { id: data.user_id, name: data.name, role: data.role };
+          addPersonaOption(loggedInUser);
+          setActiveUser(loggedInUser);
+          const select = document.getElementById("personaSelect");
+          if (select) select.value = String(loggedInUser.id);
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "Login failed")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
@@ -952,18 +1233,21 @@
         const resultDiv = document.getElementById("lookupResult");
         if (res.ok) {
           resultDiv.innerHTML = `<div class="alert alert-info">
-            User ID: <strong>${data.user_id}</strong><br>
-            Name: <strong>${data.name}</strong><br>
-            Email: <strong>${data.email}</strong><br>
-            Role: <strong>${data.role}</strong>
+            User ID: <strong>${escapeHtml(data.user_id)}</strong><br>
+            Name: <strong>${escapeHtml(data.name)}</strong><br>
+            Email: <strong>${escapeHtml(data.email)}</strong><br>
+            Role: <strong>${escapeHtml(data.role)}</strong>
           </div>`;
         } else {
-          resultDiv.innerHTML = `<div class="alert alert-danger">${data.detail}</div>`;
+          resultDiv.innerHTML = `<div class="alert alert-danger">${formatApiError(data, "User not found")}</div>`;
         }
       } catch (err) {
         logToConsole(`Error: ${err.message}`);
       }
     }
+
+    // Initialize catalog on load
+    renderTrainsCatalog();
   </script>
 </body>
 </html>
