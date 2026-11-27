@@ -231,6 +231,7 @@ def search_trains(source: str, destination: str, journey_date: date):
 
 #SECTION-5: ENDPOINTS
 
+# Endpoint 1
 @app.post("/users/register", response_model=UserResponse, summary="Register a new user")
 def register_user(user: UserCreate):
     for u in users:
@@ -250,6 +251,7 @@ def register_user(user: UserCreate):
     save_data(USERS_FILE, users)
     return new_user
 
+# Endpoint 2
 @app.post("/users/login", response_model=UserResponse, summary="Login a user")
 def login_user(email: str, password: str):
     for u in users:
@@ -270,6 +272,7 @@ def login_user(email: str, password: str):
         "role": user["role"]
     }
     
+# Endpoint 3
 @app.get("/users/{user_id}", response_model=UserDetails, summary="Get user details")
 def get_user_details(user_id: int):
     user = find_user(user_id)
@@ -283,27 +286,87 @@ def get_user_details(user_id: int):
     }
 
 #Endpoint 4
-app.get("/trains",summary = "View All available trains")
+@app.get("/trains",summary = "View All available trains")
 def view_trains():
     return trains
 
+# Endpoint 9
+@app.get("/trains/search", response_model=List[TrainResponse], summary="Search trains by source and destination")
+def search_trains_by_route(source: str, destination: str, journey_date: Optional[date] = None):
+    source = source.strip()
+    destination = destination.strip()
+
+    if journey_date is not None and PREVENT_PAST_BOOKINGS:
+        check_departure_date(journey_date)
+
+    if journey_date is not None:
+        matched_trains = search_trains(source, destination, journey_date)
+    else:
+        matched_trains = [
+            t for t in trains
+            if t["source"].lower() == source.lower() and t["destination"].lower() == destination.lower()
+        ]
+
+    if not matched_trains:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No available trains found for the given source and destination"
+        )
+
+    results = []
+    for train in matched_trains:
+        if journey_date is not None:
+            booked_seats = sum(
+                1 for b in bookings
+                if b["train_id"] == train["train_id"]
+                and b["journey_date"] == str(journey_date)
+                and b["booking_status"] == "Confirmed"
+            )
+            available_seats = max(0, train["total_seats"] - booked_seats)
+        else:
+            available_seats = train["total_seats"]
+
+        results.append({
+            "train_id": train["train_id"],
+            "train_name": train["train_name"],
+            "train_number": train["train_number"],
+            "source": train["source"],
+            "destination": train["destination"],
+            "total_seats": train["total_seats"],
+            "available_seats": available_seats
+        })
+
+    return results
+
 #Endpoint 5
-app.get("/trains/{train_id}",response_model = TrainResponse,summary = "Search a Specific Train by Train ID")
+@app.get("/trains/{train_id}",response_model = TrainResponse,summary = "Search a Specific Train by Train ID")
 def details_of_train(train_id : int):
     return trains[find_train(train_id)]
 
 #Endpoint 6
-app.post("/trains",summary = "Add a new train (Admin)")
-def post_train(body:TrainCreate):
+@app.post("/trains", summary="Add a new train (Admin)")
+def post_train(body: TrainCreate, user_id: int):
+    check_role(user_id, "Admin")
     for train in trains:
-        if(train["train_name"] == body.train_name and train["traind_number"] == body.train_number):
-            raise HTTPException(status_code = 409, detail = "Train Already Exists")
-    new_train_id = max([train["train_id"] for train in trains], default = 0) + 1
-    new_train = {"train_id": new_train_id, "train_name": body.train_name, "train_number": body.train_number,"source": body.source, "destination" : body.destination, "total_seats":body.total_seats}
+        if UNIQUE_TRAIN_NUMBER:
+            if train["train_number"] == body.train_number:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Train Already Exists")
+        elif train["train_name"] == body.train_name and train["train_number"] == body.train_number:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Train Already Exists")
+    new_train_id = get_next_id(trains, "train_id")
+    new_train = {
+        "train_id": new_train_id,
+        "train_name": body.train_name,
+        "train_number": body.train_number,
+        "source": body.source,
+        "destination": body.destination,
+        "total_seats": body.total_seats
+    }
     trains.append(new_train)
-    save_data()
+    save_data(TRAINS_FILE, trains)
     return new_train
 
+# Endpoint 10
 @app.post("/bookings", response_model=BookingResponse, summary="Book a ticket")
 def book_ticket(booking: BookingCreate):
     if PREVENT_PAST_BOOKINGS:
@@ -331,36 +394,6 @@ def book_ticket(booking: BookingCreate):
         "train_id": booking.train_id,
         "journey_date": str(booking.journey_date),
         "booking_status": "Confirmed"
-    }
-
-@app.delete("/bookings/{booking_id}", response_model=BookingResponse, summary="Cancel a booking")
-def cancel_booking(booking_id: int, user_id: int):
-    if CHECK_BOOKING_OWNERSHIP:
-        check_booking_ownership(user_id, booking_id)
-
-    booking = find_booking(booking_id)
-    
-    count = 0
-    for w in waiting_list:
-        if w["train_id"] == booking["train_id"] and w["journey_date"] == booking["journey_date"]:
-            booking["user_id"] = w["user_id"]
-            waiting_list.remove(w)
-            count = count + 1
-            break
-
-    if count == 0:
-        bookings.remove(booking)
-
-    save_data(BOOKINGS_FILE, bookings)
-    save_data(WAITING_LIST_FILE, waiting_list)
-    
-    return {
-        "message": "Booking cancelled successfully",
-        "booking_id": booking_id,
-        "user_id": booking["user_id"],
-        "train_id": booking["train_id"],
-        "journey_date": booking["journey_date"],
-        "booking_status": "Cancelled"
     }
 
 @app.get("/booking_status", response_model=BookingResponse, summary="Check booking status")
@@ -452,65 +485,7 @@ def get_user_bookings(user_id: int):
     }
 
 
-
-
-
-# Endpoint 9 (Place BEFORE /trains/{train_id})
-@app.get("/trains/search", response_model=List[TrainResponse], summary="Search trains by source and destination")
-def search_trains_by_route(source: str, destination: str, journey_date: Optional[date] = None):
-    source = source.strip()
-    destination = destination.strip()
-
-    if journey_date is not None and PREVENT_PAST_BOOKINGS:
-        check_departure_date(journey_date)
-
-    if journey_date is not None:
-        matched_trains = search_trains(source, destination, journey_date)
-    else:
-        matched_trains = [
-            t for t in trains
-            if t["source"].lower() == source.lower() and t["destination"].lower() == destination.lower()
-        ]
-
-    if not matched_trains:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No available trains found for the given source and destination"
-        )
-
-    results = []
-    for train in matched_trains:
-        if journey_date is not None:
-            booked_seats = sum(
-                1 for b in bookings
-                if b["train_id"] == train["train_id"]
-                and b["journey_date"] == str(journey_date)
-                and b["booking_status"] == "Confirmed"
-            )
-            available_seats = max(0, train["total_seats"] - booked_seats)
-        else:
-            available_seats = train["total_seats"]
-
-        results.append({
-            "train_id": train["train_id"],
-            "train_name": train["train_name"],
-            "train_number": train["train_number"],
-            "source": train["source"],
-            "destination": train["destination"],
-            "total_seats": train["total_seats"],
-            "available_seats": available_seats
-        })
-
-    return results
-
-
-
-
-
-
-
-
-# Endpoint 13 (Replace the existing cancel_booking function in your file)
+# Endpoint 13
 @app.delete("/bookings/{booking_id}", response_model=BookingResponse, summary="Cancel a booking")
 def cancel_booking(booking_id: int, user_id: int):
     check_role(user_id, "Passenger")
@@ -592,7 +567,6 @@ def delete_train(train_id: int, user_id: int):
 
 
 # Endpoint 16: Check available seats on a train
-# (Place BEFORE /trains/{train_id} if adding alongside Endpoint 5)
 @app.get("/trains/{train_id}/seats", summary="Check available seats on a train")
 def seat_available(train_id: int, journey_date: Optional[date] = None):
     train = find_train(train_id)
@@ -634,7 +608,6 @@ def seat_available(train_id: int, journey_date: Optional[date] = None):
 
 
 # Endpoint 17: Check booking status (Confirmed/Waiting/Cancelled)
-# (Place BEFORE /bookings/{booking_id} when Endpoint 11 is added)
 @app.get("/bookings/{booking_id}/status", summary="Check booking status (Confirmed/Waiting/Cancelled)")
 def get_booking_status(booking_id: int, user_id: int):
     user = find_user(user_id)
