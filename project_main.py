@@ -2,6 +2,7 @@ import json
 import os
 
 from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime, date
@@ -230,6 +231,15 @@ def search_trains(source: str, destination: str, journey_date: date):
     return available_trains
 
 #SECTION-5: ENDPOINTS
+
+FRONTEND_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
+
+@app.get("/", include_in_schema=False)
+def serve_frontend():
+    if os.path.exists(FRONTEND_FILE):
+        with open(FRONTEND_FILE, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    return HTMLResponse("<h1>Railway Reservation System API</h1><p>Visit <a href='/docs'>/docs</a> for API documentation.</p>")
 
 # Endpoint 1
 @app.post("/users/register", response_model=UserResponse, summary="Register a new user")
