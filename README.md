@@ -153,7 +153,7 @@ The system enforces input boundaries using `Field()`:
 | **`TrainUpdate`** | `train_name`<br>`source`<br>`destination`<br>`total_seats` | `Optional[str]`<br>`Optional[str]`<br>`Optional[str]`<br>`Optional[int]` | `default=None, min_length=1, max_length=100`<br>`default=None, min_length=1, max_length=100`<br>`default=None, min_length=1, max_length=100`<br>`default=None, ge=1, le=5000` | Optional train modifications |
 | **`TrainResponse`** | `train_id`<br>`train_name`<br>`train_number`<br>`source`<br>`destination`<br>`total_seats`<br>`available_seats` | `int`<br>`str`<br>`str`<br>`str`<br>`str`<br>`int`<br>`int` | `ge=1`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=20`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=100`<br>`ge=1, le=5000`<br>`ge=0, le=5000` | Train ID ($\ge 1$)<br>Train name<br>Train number<br>Source<br>Destination<br>Capacity<br>Available seats ($\ge 0$) |
 | **`BookingCreate`** | `user_id`<br>`train_id`<br>`journey_date` | `int`<br>`int`<br>`date` | `ge=1`<br>`ge=1`<br>ISO Date format (`YYYY-MM-DD`) | Passenger ID<br>Train ID<br>Date of journey |
-| **`BookingResponse`** | `message`<br>`booking_id`<br>`user_id`<br>`train_id`<br>`journey_date`<br>`booking_status` | `str`<br>`int`<br>`int`<br>`int`<br>`date`<br>`str` | `min_length=1, max_length=200`<br>`ge=1`<br>`ge=1`<br>`ge=1`<br>ISO Date format (`YYYY-MM-DD`)<br>`min_length=1, max_length=50` | Operation feedback<br>Booking ID ($\ge 1$)<br>User ID<br>Train ID<br>Journey date<br>Status (`Confirmed`, `Cancelled`, `Waiting`) |
+| **`BookingResponse`** | `message`<br>`booking_id`<br>`ticket_id`<br>`user_id`<br>`train_id`<br>`journey_date`<br>`booking_status` | `str`<br>`int`<br>`int` (optional)<br>`int`<br>`int`<br>`date`<br>`str` | `min_length=1, max_length=200`<br>`ge=1`<br>`ge=1` when present<br>`ge=1`<br>`ge=1`<br>ISO Date format (`YYYY-MM-DD`)<br>`min_length=1, max_length=50` | Operation feedback<br>Booking ID ($\ge 1$)<br>Issued ticket ID when confirmed<br>User ID<br>Train ID<br>Journey date<br>Status (`Confirmed`, `Cancelled`, `Waiting`) |
 | **`TicketCreate`** | `booking_id`<br>`passenger_name` | `int`<br>`str` | `ge=1`<br>`min_length=1, max_length=100` | Associated booking ID<br>Passenger legal name |
 | **`TicketResponse`** | `ticket_id`<br>`booking_id`<br>`seat_number`<br>`passenger_name`<br>`ticket_status` | `int`<br>`int`<br>`str`<br>`str`<br>`str` | `ge=1`<br>`ge=1`<br>`min_length=1, max_length=20`<br>`min_length=1, max_length=100`<br>`min_length=1, max_length=50` | Ticket ID ($\ge 1$)<br>Booking ID<br>Allocated seat (e.g. `A1-25`)<br>Passenger name<br>Status (`Confirmed`) |
 
@@ -237,12 +237,14 @@ The system enforces input boundaries using `Field()`:
 {
   "message": "Booking successful",
   "booking_id": 1002,
+  "ticket_id": 5002,
   "user_id": 1,
   "train_id": 101,
   "journey_date": "2026-12-15",
   "booking_status": "Confirmed"
 }
 ```
+Each confirmed booking also creates a matching record in `tickets.json`. The returned ticket ID is shown in the booking confirmation and in the passenger's Trips list. Bookings that were already confirmed before ticket issuance was added are backfilled with tickets when the API starts.
 
 ---
 
