@@ -566,12 +566,6 @@ def verify_ticket(ticket_id: int, user_id: int):
         "ticket": ticket
     }
 
-
-
-
-
-
-
 # Endpoint 12
 @app.get("/users/{user_id}/bookings", summary="View all bookings of a user")
 def get_user_bookings(user_id: int):
@@ -596,7 +590,6 @@ def get_user_bookings(user_id: int):
         ],
         "waiting_list": user_waiting_list
     }
-
 
 # Endpoint 13
 @app.delete("/bookings/{booking_id}", response_model=BookingResponse, summary="Cancel a booking")
