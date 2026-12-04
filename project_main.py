@@ -4,7 +4,6 @@ import os
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
-from typing import List, Literal, Optional
 from datetime import datetime, date
 
 app = FastAPI(
@@ -81,7 +80,7 @@ class UserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="Full name of the user")
     email: str = Field(..., min_length=5, max_length=100, description="User email address")
     password: str = Field(..., min_length=6, max_length=128, description="User password")
-    role: Literal["Passenger", "Admin", "TTE"] = Field(..., description="Role of the user (Passenger, Admin, or TTE)")
+    role: str = Field(..., description="Role of the user (Passenger, Admin, or TTE)")
 
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100, description="Updated full name of the user")
@@ -111,7 +110,7 @@ class TrainUpdate(BaseModel):
     train_name: str | None = Field(default=None, min_length=1, max_length=100, description="Updated train name")
     source: str | None = Field(default=None, min_length=1, max_length=100, description="Updated source station")
     destination: str | None = Field(default=None, min_length=1, max_length=100, description="Updated destination station")
-    total_seats: Optional[int] = Field(default=None, ge=1, le=5000, description="Updated total seat capacity")
+    total_seats: int | None = Field(default=None, ge=1, le=5000, description="Updated total seat capacity")
 
 class TrainResponse(BaseModel):
     train_id: int = Field(..., ge=1, description="Unique train identifier")
@@ -130,7 +129,7 @@ class BookingCreate(BaseModel):
 class BookingResponse(BaseModel):
     message: str = Field(..., min_length=1, max_length=200, description="Response status message")
     booking_id: int = Field(..., ge=1, description="Unique booking identifier")
-    ticket_id: Optional[int] = Field(default=None, ge=1, description="Issued ticket identifier")
+    ticket_id: int | None = Field(default=None, ge=1, description="Issued ticket identifier")
     user_id: int = Field(..., ge=1, description="User ID")
     train_id: int = Field(..., ge=1, description="Train ID")
     journey_date: date = Field(..., description="Date of journey (YYYY-MM-DD)")
@@ -314,6 +313,11 @@ def serve_frontend():
 # Endpoint 1
 @app.post("/users/register", response_model=UserResponse, summary="Register a new user")
 def register_user(user: UserCreate):
+    if user.role not in ("Passenger", "Admin", "TTE"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid role. Must be Passenger, Admin, or TTE"
+        )
     for u in users:
         if u["email"] == user.email:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
@@ -369,8 +373,8 @@ def view_trains():
     return trains
 
 # Endpoint 9
-@app.get("/trains/search", response_model=List[TrainResponse], summary="Search trains by source and destination")
-def search_trains_by_route(source: str, destination: str, journey_date: Optional[date] = None):
+@app.get("/trains/search", response_model=list[TrainResponse], summary="Search trains by source and destination")
+def search_trains_by_route(source: str, destination: str, journey_date: date| None = None):
     source = source.strip()
     destination = destination.strip()
 
@@ -413,7 +417,7 @@ def search_trains_by_route(source: str, destination: str, journey_date: Optional
 
 #Endpoint 5
 @app.get("/trains/{train_id}", response_model=TrainResponse, summary="Search a Specific Train by Train ID")
-def details_of_train(train_id: int, journey_date: Optional[date] = None):
+def details_of_train(train_id: int, journey_date: date | None = None):
     train = find_train(train_id)
     if journey_date is not None:
         booked_seats = count_confirmed_bookings(train["train_id"], journey_date)
@@ -681,7 +685,7 @@ def delete_train(train_id: int, user_id: int):
 
 # Endpoint 16: Check available seats on a train
 @app.get("/trains/{train_id}/seats", summary="Check available seats on a train")
-def seat_available(train_id: int, journey_date: Optional[date] = None):
+def seat_available(train_id: int, journey_date: date| None = None):
     train = find_train(train_id)
 
     if journey_date is not None:
