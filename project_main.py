@@ -145,6 +145,15 @@ class TicketResponse(BaseModel):
     passenger_name: str = Field(..., min_length=1, max_length=100, description="Passenger full name")
     ticket_status: str = Field(..., min_length=1, max_length=50, description="Ticket confirmation status")
 
+class PassengerCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Passenger full name")
+    age: int = Field(..., ge=1, le=120, description="Passenger age")
+    gender: str = Field(..., min_length=1, max_length=20, description="Passenger gender")
+
+class PasswordChange(BaseModel):
+    old_password: str = Field(..., min_length=6, max_length=128, description="Current password")
+    new_password: str = Field(..., min_length=6, max_length=128, description="New password")
+
 #SECTION-4: HELPER FUNCTIONS
 
 def check_role(user_id: int, required_role: str):
@@ -752,6 +761,89 @@ def get_booking_status(booking_id: int, user_id: int):
         status_code=status.HTTP_404_NOT_FOUND,
         detail="Booking not found"
     )
+
+
+MAX_PASSENGERS_PER_BOOKING = 6
+
+TRAIN_SCHEDULES = {
+    101: {"departure_time": "06:00", "arrival_time": "11:00"},
+    102: {"departure_time": "16:30", "arrival_time": "08:30"},
+    103: {"departure_time": "21:00", "arrival_time": "06:00"}
+}
+
+# Endpoint 18
+@app.post("/bookings/{booking_id}/passengers", summary="Add passenger details to an existing booking")
+def add_passenger(booking_id: int, passenger: PassengerCreate, user_id: int):
+    find_user(user_id)
+
+    if CHECK_BOOKING_OWNERSHIP:
+        check_booking_ownership(user_id, booking_id)
+
+    booking = find_booking(booking_id)
+
+    if booking["booking_status"] != "Confirmed":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Passengers can only be added to confirmed bookings")
+
+    if "passengers" not in booking:
+        booking["passengers"] = []
+
+    if len(booking["passengers"]) >= MAX_PASSENGERS_PER_BOOKING:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Maximum passengers limit reached for this booking")
+
+    new_passenger = {
+        "passenger_id": len(booking["passengers"]) + 1,
+        "name": passenger.name,
+        "age": passenger.age,
+        "gender": passenger.gender
+    }
+    booking["passengers"].append(new_passenger)
+    save_data(BOOKINGS_FILE, bookings)
+
+    return {
+        "message": "Passenger added successfully",
+        "booking_id": booking_id,
+        "passenger": new_passenger,
+        "total_passengers": len(booking["passengers"])
+    }
+
+# Endpoint 19
+@app.get("/trains/{train_id}/schedule", summary="View departure and arrival schedule of a train")
+def get_train_schedule(train_id: int):
+    train = find_train(train_id)
+
+    if train_id in TRAIN_SCHEDULES:
+        departure = TRAIN_SCHEDULES[train_id]["departure_time"]
+        arrival = TRAIN_SCHEDULES[train_id]["arrival_time"]
+    else:
+        departure = "Not available"
+        arrival = "Not available"
+
+    return {
+        "train_id": train["train_id"],
+        "train_name": train["train_name"],
+        "train_number": train["train_number"],
+        "source": train["source"],
+        "destination": train["destination"],
+        "departure_time": departure,
+        "arrival_time": arrival
+    }
+
+# Password change
+@app.put("/users/{user_id}/password", summary="Change user password")
+def change_password(user_id: int, body: PasswordChange):
+    user = find_user(user_id)
+
+    if user["password"] != body.old_password:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Old password is incorrect")
+
+    if body.old_password == body.new_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must be different from old password")
+
+    user["password"] = body.new_password
+    save_data(USERS_FILE, users)
+
+    return {"message": "Password changed successfully", "user_id": user_id}
+
 
 
 
