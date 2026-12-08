@@ -215,7 +215,11 @@ class PasswordChange(BaseModel):
 
 # Ensure the supplied user exists and has the role required for an operation.
 def check_role(user_id: int, required_role: str):
-    user = next((u for u in users if u["user_id"] == user_id), None)
+    user = None
+    for u in users:
+        if u["user_id"] == user_id:
+            user = u
+            break
     if not user or user["role"] != required_role:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 # Find a user by ID or raise HTTP 404 when no matching user exists.
@@ -263,10 +267,11 @@ def count_confirmed_bookings(train_id: int, journey_date: date | str):
 
 # Reuse/update an existing ticket or assign a seat and create a new ticket.
 def issue_ticket_for_booking(booking):
-    existing_ticket = next(
-        (ticket for ticket in tickets if ticket["booking_id"] == booking["booking_id"]),
-        None
-    )
+    existing_ticket = None
+    for ticket in tickets:
+        if ticket["booking_id"] == booking["booking_id"]:
+            existing_ticket = ticket
+            break
     if existing_ticket:
         changed = existing_ticket["ticket_status"] != booking["booking_status"]
         existing_ticket["ticket_status"] = booking["booking_status"]
