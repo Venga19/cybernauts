@@ -358,11 +358,14 @@ def check_booking_ownership(user_id: int, booking_id: int):
     if booking["user_id"] != user_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this booking")
     
-# Allow verification only when the ticket is currently confirmed.
-def validate_ticket(ticket_id: int):
+# Reject cancelled tickets; optionally require confirmation for verification.
+def validate_ticket(ticket_id: int, confirmed_only: bool = True):
     ticket = find_ticket(ticket_id)
-    if ticket["ticket_status"] != "Confirmed":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found or not confirmed")
+    if ticket["ticket_status"] == "Cancelled":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cancelled tickets cannot be verified")
+    if confirmed_only and ticket["ticket_status"] != "Confirmed":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket is not confirmed")
+    return ticket
     
 # Calculate the fare for a train journey (currently uses a fixed base calculation).
 def calculate_fare(train_id: int, journey_date: date):
@@ -746,9 +749,7 @@ def get_ticket_details(ticket_id: int):
 @app.post("/tickets/{ticket_id}/verify", summary="Verify ticket (TTE Only)")
 def verify_ticket(ticket_id: int, user_id: int):
     check_role(user_id, "TTE")
-    ticket = find_ticket(ticket_id)
-    if VERIFY_CONFIRMED_TICKETS_ONLY:
-        validate_ticket(ticket_id)
+    ticket = validate_ticket(ticket_id, VERIFY_CONFIRMED_TICKETS_ONLY)
     return {
         "message": "Ticket verified successfully",
         "ticket_id": ticket["ticket_id"],
