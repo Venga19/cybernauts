@@ -66,10 +66,21 @@ Shared logic in `project_main.py` keeps endpoint handlers consistent:
 
 - **Persistence:** `load_data()` reads a JSON file and initializes missing files from starter data; `save_data()` writes updated records.
 - **Lookups and IDs:** `find_user()`, `find_train()`, `find_booking()`, and `find_ticket()` retrieve records or return a `404` error. `get_next_id()` generates the next numeric ID, and `get_ticket_id_for_booking()` finds the ticket associated with a booking.
-- **Authorization and validation:** `check_role()` verifies a user's role; `check_booking_ownership()` enforces booking ownership; `check_departure_date()` rejects past journey dates; `validate_ticket()` permits verification only for confirmed tickets.
+- **Authorization and validation:** `check_role()` verifies a user's role; `check_booking_ownership()` enforces booking ownership; `check_departure_date()` rejects past journey dates; `validate_ticket()` always rejects cancelled tickets and can optionally require confirmed status.
 - **Availability and waiting list:** `count_confirmed_bookings()` and `check_seat_availability()` calculate capacity for a train and date. `add_to_waiting_list()` prevents duplicate active entries and persists new ones.
 - **Ticket issuance:** `issue_ticket_for_booking()` reuses an existing ticket or assigns a free seat and creates one. `backfill_confirmed_booking_tickets()` runs at startup to issue tickets for older confirmed bookings.
 - **Search and fare:** `search_trains()` filters trains by route and availability. `calculate_fare()` currently returns a fixed base fare calculation.
+
+## Rules
+
+The following rules govern booking, train, passenger, and ticket operations. The four settings below are defined near the top of `project_main.py`.
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `UNIQUE_TRAIN_NUMBER` | `True` | When enabled, a train number must be unique when an Admin adds a train. |
+| `PREVENT_PAST_BOOKINGS` | `True` | When enabled, booking and date-specific train searches reject journey dates earlier than today. |
+| `CHECK_BOOKING_OWNERSHIP` | `True` | When enabled, passengers can cancel a booking or add passengers only to their own booking. |
+| `VERIFY_CONFIRMED_TICKETS_ONLY` | `True` | When enabled, ticket verification requires `Confirmed` status. Cancelled tickets are always rejected, regardless of this setting. |
 
 ## API endpoints
 
@@ -107,3 +118,4 @@ Shared logic in `project_main.py` keeps endpoint handlers consistent:
 | `POST` | `/bookings/{booking_id}/passengers` | Add passenger details to a confirmed booking |
 | `GET` | `/tickets/{ticket_id}` | View ticket details |
 | `POST` | `/tickets/{ticket_id}/verify` | Verify a ticket (TTE) |
+
