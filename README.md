@@ -1,55 +1,111 @@
 # Railway Reservation System API
 
-A simple railway ticket booking backend built with Python and FastAPI.
-It uses JSON files to store users, trains, bookings, tickets, and waiting list data instead of a database.
+A railway reservation backend built with Python and FastAPI. It supports user and train management, bookings, ticket issuance, seat availability, waiting-list promotion, and ticket verification. Application data is stored in JSON files rather than a database.
 
 ## Features
 
-- Register and login users with roles (`Passenger`, `Admin`, `TTE`)
-- View, search, add, update, and remove trains
-- Book tickets and check available seats by date
-- Automatic waiting list when a train is full, and auto-promotion when someone cancels
-- Ticket lookup and verification by TTE
+- Passenger, Admin, and TTE roles
+- Train search and date-specific seat availability
+- Booking confirmation with ticket ID and seat assignment
+- Waiting-list entries when a train is full; promotion when a confirmed booking is cancelled
+- Ticket lookup and TTE verification
+- Pydantic request validation and FastAPI-generated API documentation
 
-## How to Run
+## Run the application
 
-1. Install the required packages:
-   pip install -r requirements.txt
+```bash
+python -m pip install -r requirements.txt
+uvicorn project_main:app --reload
+```
 
-2. Start the server:
-   uvicorn project_main:app --reload
+The API is available at `http://127.0.0.1:8000`. Open `/docs` for the interactive Swagger UI or `/redoc` for ReDoc.
 
-3. Open the API docs in your browser:
-   http://127.0.0.1:8000/docs
+To run the integration checks, start the API and run:
 
-## Files
+```bash
+python check_railway.py
+```
 
-- `project_main.py` - main FastAPI app with all models, helpers, and endpoints
-- `requirements.txt` - Python dependencies
-- `check_railway.py` - test script to check the API functions
-- `users.json`, `trains.json`, `bookings.json`, `tickets.json`, `waiting_list.json` - created automatically on first run
+The test script sends requests to `http://127.0.0.1:8000` and modifies application data (it creates users, trains, bookings, and tickets). Use a disposable data directory when testing.
 
-## Main Endpoints
+## Data storage
 
-Users:
-- POST `/users/register` - register a new user
-- POST `/users/login` - login user
-- GET `/users/{user_id}` - get user details
+The application stores these JSON files alongside `project_main.py` by default:
 
-Trains:
-- GET `/trains` - list all trains
-- GET `/trains/search` - search trains by source and destination
-- GET `/trains/{train_id}` - get train details
-- GET `/trains/{train_id}/seats` - check available seats
-- POST `/trains` - add a train (Admin)
-- PUT `/trains/{train_id}` - update a train (Admin)
-- DELETE `/trains/{train_id}` - delete a train (Admin)
+| File | Contents |
+| --- | --- |
+| `users.json` | User profiles and passwords |
+| `trains.json` | Train names, numbers, routes, and seat capacities |
+| `bookings.json` | Booking records and attached passenger details |
+| `tickets.json` | Issued ticket IDs, seat numbers, and ticket status |
+| `waiting_list.json` | Waiting-list records |
 
-Bookings & Tickets:
-- POST `/bookings` - book a ticket
-- GET `/bookings/{booking_id}/status` - check booking or waitlist status
-- GET `/booking_status` - check booking status by user, train, and date
-- GET `/users/{user_id}/bookings` - view all bookings of a user
-- DELETE `/bookings/{booking_id}` - cancel a booking
-- GET `/tickets/{ticket_id}` - view ticket details
-- POST `/tickets/{ticket_id}/verify` - verify a ticket (TTE)
+On startup, missing files are created with starter records. Set the `LIBRARY_DATA` environment variable to use a different data directory. Confirmed bookings without a ticket are issued one at startup and saved to `tickets.json`.
+
+## Pydantic models
+
+Pydantic models define and validate the shape of API request bodies and, where specified, response data. Constraints such as `min_length`, `max_length`, `ge` (minimum value), and `le` (maximum value) reject invalid inputs with a `422` response.
+
+| Model | Purpose |
+| --- | --- |
+| `UserCreate` | Registration input: name, email, password, and role |
+| `UserUpdate` | Optional name and email updates |
+| `UserResponse` | Registration/login result; excludes the password |
+| `UserDetails` | Public user profile fields |
+| `TrainCreate` | New train details, including route and seat capacity |
+| `TrainUpdate` | Optional train name, route, and capacity updates |
+| `TrainResponse` | Train details with calculated available seats |
+| `BookingCreate` | User, train, and journey date for a booking request |
+| `BookingResponse` | Booking result, including an optional `ticket_id` |
+| `TicketCreate` | Booking ID and passenger name for ticket input |
+| `TicketResponse` | Ticket ID, booking ID, seat, passenger name, and status |
+| `PassengerCreate` | Name, age, and gender for a passenger added to a booking |
+| `PasswordChange` | Current and new password for changing an account password |
+
+## Helper functions
+
+Shared logic in `project_main.py` keeps endpoint handlers consistent:
+
+- **Persistence:** `load_data()` reads a JSON file and initializes missing files from starter data; `save_data()` writes updated records.
+- **Lookups and IDs:** `find_user()`, `find_train()`, `find_booking()`, and `find_ticket()` retrieve records or return a `404` error. `get_next_id()` generates the next numeric ID, and `get_ticket_id_for_booking()` finds the ticket associated with a booking.
+- **Authorization and validation:** `check_role()` verifies a user's role; `check_booking_ownership()` enforces booking ownership; `check_departure_date()` rejects past journey dates; `validate_ticket()` permits verification only for confirmed tickets.
+- **Availability and waiting list:** `count_confirmed_bookings()` and `check_seat_availability()` calculate capacity for a train and date. `add_to_waiting_list()` prevents duplicate active entries and persists new ones.
+- **Ticket issuance:** `issue_ticket_for_booking()` reuses an existing ticket or assigns a free seat and creates one. `backfill_confirmed_booking_tickets()` runs at startup to issue tickets for older confirmed bookings.
+- **Search and fare:** `search_trains()` filters trains by route and availability. `calculate_fare()` currently returns a fixed base fare calculation.
+
+## API endpoints
+
+### Users
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/users/register` | Register a user |
+| `POST` | `/users/login` | Log in |
+| `GET` | `/users/{user_id}` | Get public user details |
+| `PUT` | `/users/{user_id}/password` | Change password |
+
+### Trains
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/trains` | List trains |
+| `GET` | `/trains/{train_id}` | Get train details and availability |
+| `GET` | `/trains_search` | Search by route and optional journey date |
+| `GET` | `/trains/{train_id}/seats` | Check seat availability |
+| `GET` | `/trains/{train_id}/schedule` | Get a train's schedule |
+| `POST` | `/trains` | Add a train (Admin) |
+| `PUT` | `/trains/{train_id}` | Update a train (Admin) |
+| `DELETE` | `/trains/{train_id}` | Delete a train (Admin) |
+
+### Bookings and tickets
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/bookings` | Create a booking or add the request to the waitlist |
+| `GET` | `/booking_details` | Find a booking by user, train, and journey date |
+| `GET` | `/users/{user_id}/bookings` | List a user's bookings and waitlist entries |
+| `GET` | `/bookings/{booking_id}/status` | Check booking or waitlist status |
+| `DELETE` | `/bookings/{booking_id}` | Cancel a booking and promote a waiting passenger |
+| `POST` | `/bookings/{booking_id}/passengers` | Add passenger details to a confirmed booking |
+| `GET` | `/tickets/{ticket_id}` | View ticket details |
+| `POST` | `/tickets/{ticket_id}/verify` | Verify a ticket (TTE) |
