@@ -215,9 +215,14 @@ class PasswordChange(BaseModel):
 
 # Ensure the supplied user exists and has the role required for an operation.
 def check_role(user_id: int, required_role: str):
-    user = next((u for u in users if u["user_id"] == user_id), None)
+    user = None
+    for u in users:
+        if u["user_id"] == user_id:
+            user = u
+            break
     if not user or user["role"] != required_role:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
 # Find a user by ID or raise HTTP 404 when no matching user exists.
 def find_user(user_id: int):
     for u in users:
@@ -246,6 +251,12 @@ def find_ticket(ticket_id: int):
             return t
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
 
+def get_ticket_id_for_booking(booking_id: int):
+    for ticket in tickets:
+        if ticket["booking_id"] == booking_id:
+            return ticket["ticket_id"]
+    return None
+
 # Generate the next integer ID based on the largest existing ID.
 def get_next_id(data_list, id_field):
     return max([item[id_field] for item in data_list],default=0) + 1
@@ -263,10 +274,11 @@ def count_confirmed_bookings(train_id: int, journey_date: date | str):
 
 # Reuse/update an existing ticket or assign a seat and create a new ticket.
 def issue_ticket_for_booking(booking):
-    existing_ticket = next(
-        (ticket for ticket in tickets if ticket["booking_id"] == booking["booking_id"]),
-        None
-    )
+    existing_ticket = None
+    for ticket in tickets:
+        if ticket["booking_id"] == booking["booking_id"]:
+            existing_ticket = ticket
+            break
     if existing_ticket:
         changed = existing_ticket["ticket_status"] != booking["booking_status"]
         existing_ticket["ticket_status"] = booking["booking_status"]
@@ -416,7 +428,11 @@ def register_user(user: UserCreate):
 # Endpoint 2: Check login credentials and return the user's non-sensitive profile.
 @app.post("/users/login", response_model=UserResponse, summary="Login a user")
 def login_user(email: str, password: str):
-    user = next((u for u in users if u["email"] == email and u["password"] == password), None)
+    user = None
+    for candidate in users:
+        if candidate["email"] == email and candidate["password"] == password:
+            user = candidate
+            break
     
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
@@ -640,10 +656,7 @@ def check_booking_status(user_id: int , train_id: int, journey_date: date):
             return {
                 "message": "Booking found",
                 "booking_id": b["booking_id"],
-                "ticket_id": next(
-                    (ticket["ticket_id"] for ticket in tickets if ticket["booking_id"] == b["booking_id"]),
-                    None
-                ),
+                "ticket_id": get_ticket_id_for_booking(b["booking_id"]),
                 "user_id": b["user_id"],
                 "train_id": b["train_id"],
                 "journey_date": b["journey_date"],
@@ -666,10 +679,7 @@ def get_user_bookings(user_id: int):
         "bookings": [
             {
                 **booking,
-                "ticket_id": next(
-                    (ticket["ticket_id"] for ticket in tickets if ticket["booking_id"] == booking["booking_id"]),
-                    None
-                )
+                "ticket_id": get_ticket_id_for_booking(booking["booking_id"])
             }
             for booking in user_bookings
         ],
@@ -797,7 +807,11 @@ def seat_available(train_id: int, journey_date: date| None = None):
 def get_booking_status(booking_id: int, user_id: int):
     user = find_user(user_id)
 
-    booking = next((b for b in bookings if b["booking_id"] == booking_id), None)
+    booking = None
+    for candidate in bookings:
+        if candidate["booking_id"] == booking_id:
+            booking = candidate
+            break
     if booking is not None:
         if booking["user_id"] != user["user_id"] and user["role"] != "Admin":
             raise HTTPException(
@@ -806,17 +820,18 @@ def get_booking_status(booking_id: int, user_id: int):
             )
         return {
             "booking_id": booking["booking_id"],
-            "ticket_id": next(
-                (ticket["ticket_id"] for ticket in tickets if ticket["booking_id"] == booking["booking_id"]),
-                None
-            ),
+            "ticket_id": get_ticket_id_for_booking(booking["booking_id"]),
             "user_id": booking["user_id"],
             "train_id": booking["train_id"],
             "journey_date": booking["journey_date"],
             "status": booking["booking_status"]
         }
 
-    waiting = next((w for w in waiting_list if w["waiting_id"] == booking_id), None)
+    waiting = None
+    for candidate in waiting_list:
+        if candidate["waiting_id"] == booking_id:
+            waiting = candidate
+            break
     if waiting is not None:
         if waiting["user_id"] != user["user_id"] and user["role"] != "Admin":
             raise HTTPException(
