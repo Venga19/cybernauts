@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 uvicorn project_main:app --reload
 ```
 
-The API is available at `http://127.0.0.1:8000`. Open `/docs` for the interactive Swagger UI or `/redoc` for ReDoc.
+The API is available at `http://127.0.0.1:8000`. Open `/docs` for the interactive Swagger UI.
 
 To run the integration checks, start the API and run:
 
@@ -26,7 +26,7 @@ To run the integration checks, start the API and run:
 python check_railway.py
 ```
 
-The test script sends requests to `http://127.0.0.1:8000` and modifies application data (it creates users, trains, bookings, and tickets). Use a disposable data directory when testing.
+The test script sends requests to `http://127.0.0.1:8000` and modifies application data. Make sure to delete previous .json files for all tests to work properly.
 
 ## Data storage
 
@@ -40,11 +40,9 @@ The application stores these JSON files alongside `project_main.py` by default:
 | `tickets.json` | Issued ticket IDs, seat numbers, and ticket status |
 | `waiting_list.json` | Waiting-list records |
 
-On startup, missing files are created with starter records. Set the `LIBRARY_DATA` environment variable to use a different data directory. Confirmed bookings without a ticket are issued one at startup and saved to `tickets.json`.
+On startup, missing files are created with starter records. Confirmed bookings without a ticket are issued one at startup and saved to `tickets.json`.
 
 ## Pydantic models
-
-Pydantic models define and validate the shape of API request bodies and, where specified, response data. Constraints such as `min_length`, `max_length`, `ge` (minimum value), and `le` (maximum value) reject invalid inputs with a `422` response.
 
 | Model | Purpose |
 | --- | --- |
