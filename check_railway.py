@@ -142,7 +142,7 @@ check("duplicate waiting list entry for user 5",
       409)
 check("reduce total_seats below confirmed bookings",
       requests.put(BASE + "/trains/104", params={"user_id": 2}, json={"total_seats": 1}),
-      400)
+      409)
 
 check("check train 104 seats on 2026-12-20: 0 available",
       requests.get(BASE + "/trains/104/seats", params={"journey_date": "2026-12-20"}),

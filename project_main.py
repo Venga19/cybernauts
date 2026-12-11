@@ -504,7 +504,7 @@ def update_train(train_id: int, train_update: TrainUpdate, user_id: int):
         max_booked = max((count_confirmed_bookings(train_id, d) for d in booked_dates), default=0)
         if train_update.total_seats < max_booked:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_409_CONFLICT,
                 detail=f"Cannot reduce total_seats below {max_booked} confirmed bookings"
             )
         train["total_seats"] = train_update.total_seats
