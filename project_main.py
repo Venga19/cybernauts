@@ -258,11 +258,11 @@ def get_next_id(data_list, id_field):
 # Count confirmed reservations for one train on one journey date.
 def count_confirmed_bookings(train_id: int, journey_date: date | str):
     target_date = str(journey_date)
-    return sum(
-        1 for b in bookings
+    return len(
+       [b for b in bookings
         if b["train_id"] == train_id
         and b["journey_date"] == target_date
-        and b["booking_status"] == "Confirmed"
+        and b["booking_status"] == "Confirmed"]
     )
 
 # Reuse/update an existing ticket or assign a seat and create a new ticket.
